@@ -535,4 +535,5 @@
     <sys:String x:Key="UpdateAvailableMessage">D'r is 'n nieuwere versie van Central Calendar beschikbaar.</sys:String>
     <sys:String x:Key="UpdateRequiredMessage">Deze versie van Central Calendar is lager dan de minimaal ondersteunde versie en moet bijgewerkt worre.</sys:String>
 
+<sys:String x:Key="SyncUsers">Gebruikers synchroniseren</sys:String>
 </ResourceDictionary>

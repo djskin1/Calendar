@@ -16,141 +16,138 @@ namespace Calendar.Services
         private static IntPtr _parentWindowHandle;
 
 
-        private static readonly string[] GraphScopes =
+        // =====================================================
+        // GRAPH PERMISSIONS
+        // =====================================================
+
+        private static readonly string[] SignInScopes =
         {
-            "User.Read",
+            "User.Read"
+        };
+
+        private static readonly string[] UserSyncScopes =
+        {
+            "User.Read.All"
+        };
+
+        private static readonly string[] GroupSyncScopes =
+        {
             "Group.Read.All"
         };
 
 
         // =====================================================
-        // GRAPH ACCESS TOKEN
+        // USER SIGN-IN
+        // =====================================================
+
+        public static async Task<string> GetSignInAccessTokenAsync(
+            IntPtr parentWindowHandle)
+        {
+            return await AcquireAccessTokenAsync(
+                parentWindowHandle,
+                SignInScopes);
+        }
+
+
+        // =====================================================
+        // USER SYNCHRONIZATION
+        // =====================================================
+
+        public static async Task<string> GetUserSyncAccessTokenAsync(
+            IntPtr parentWindowHandle)
+        {
+            return await AcquireAccessTokenAsync(
+                parentWindowHandle,
+                UserSyncScopes);
+        }
+
+
+        // =====================================================
+        // GROUP SYNCHRONIZATION
         // =====================================================
 
         public static async Task<string> GetGraphAccessTokenAsync(
             IntPtr parentWindowHandle)
         {
-            using CentralCalendarDbContext database =
-                new();
+            return await AcquireAccessTokenAsync(
+                parentWindowHandle,
+                GroupSyncScopes);
+        }
 
+
+        // =====================================================
+        // AUTHENTICATION
+        // =====================================================
+
+        private static async Task<string> AcquireAccessTokenAsync(
+            IntPtr parentWindowHandle,
+            string[] scopes)
+        {
+            using CentralCalendarDbContext database = new();
 
             var configuration =
                 await database.entraConfigurations
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(
-                        item => item.Id == 1);
-
+                    .FirstOrDefaultAsync(item => item.Id == 1);
 
             if (configuration == null ||
                 !configuration.IsEnabled)
             {
                 throw new InvalidOperationException(
-                    LocalizationService.Get(
-                        "EntraNotConfigured"));
+                    LocalizationService.Get("EntraNotConfigured"));
             }
 
-
-            if (string.IsNullOrWhiteSpace(
-                    configuration.ClientId) ||
-                string.IsNullOrWhiteSpace(
-                    configuration.TenantId))
+            if (!Guid.TryParse(configuration.ClientId, out Guid clientId) ||
+                !Guid.TryParse(configuration.TenantId, out Guid tenantId))
             {
                 throw new InvalidOperationException(
                     LocalizationService.Get(
                         "EntraConfigurationIncomplete"));
             }
 
-
-            _parentWindowHandle =
-                parentWindowHandle;
-
+            _parentWindowHandle = parentWindowHandle;
 
             EnsureApplication(
-                configuration.ClientId.Trim(),
-                configuration.TenantId.Trim());
+                clientId.ToString(),
+                tenantId.ToString());
 
+            // Explicit account selection prevents accidentally
+            // using a previously cached administrator account.
 
-            IEnumerable<IAccount> accounts =
+            AuthenticationResult result =
                 await _application!
-                    .GetAccountsAsync();
+                    .AcquireTokenInteractive(scopes)
+                    .WithParentActivityOrWindow(parentWindowHandle)
+                    .WithPrompt(Prompt.SelectAccount)
+                    .ExecuteAsync();
 
+            // Only accept authentication from the configured tenant.
 
-            IAccount? account =
-                accounts.FirstOrDefault();
-
-
-            AuthenticationResult result;
-
-
-            try
+            if (!Guid.TryParse(result.TenantId, out Guid authenticatedTenant) ||
+                authenticatedTenant != tenantId)
             {
-                // =============================================
-                // 1. Eerst bestaand MSAL account proberen
-                // =============================================
-
-                if (account != null)
-                {
-                    result =
-                        await _application
-                            .AcquireTokenSilent(
-                                GraphScopes,
-                                account)
-                            .ExecuteAsync();
-                }
-                else
-                {
-                    // =========================================
-                    // 2. Geen cached account:
-                    //    probeer huidige Windows account
-                    //    via WAM / Windows SSO.
-                    // =========================================
-
-                    result =
-                        await _application
-                            .AcquireTokenSilent(
-                                GraphScopes,
-                                PublicClientApplication
-                                    .OperatingSystemAccount)
-                            .ExecuteAsync();
-                }
+                throw new UnauthorizedAccessException(
+                    "The authenticated account belongs to a different tenant.");
             }
-            catch (MsalUiRequiredException)
-            {
-                // =============================================
-                // 3. Silent login lukt niet.
-                //    Dan pas interactieve Microsoft login.
-                // =============================================
-
-                result =
-                    await _application
-                        .AcquireTokenInteractive(
-                            GraphScopes)
-
-                        .WithParentActivityOrWindow(
-                            parentWindowHandle)
-
-                        .WithPrompt(
-                            Prompt.SelectAccount)
-
-                        .ExecuteAsync();
-            }
-
 
             return result.AccessToken;
         }
 
+
+        // =====================================================
+        // DEFAULT WINDOW HANDLE
+        // =====================================================
+
         public static async Task<string> GetGraphAccessTokenAsync()
         {
-            IntPtr parentWindowHandle =
-                IntPtr.Zero;
+            IntPtr parentWindowHandle = IntPtr.Zero;
 
             if (System.Windows.Application.Current?.MainWindow
                 is System.Windows.Window mainWindow)
             {
                 parentWindowHandle =
                     new System.Windows.Interop.WindowInteropHelper(
-                        mainWindow)
-                    .Handle;
+                        mainWindow).Handle;
             }
 
             return await GetGraphAccessTokenAsync(
@@ -179,43 +176,26 @@ namespace Calendar.Services
                 return;
             }
 
-
             BrokerOptions brokerOptions =
-                new(
-                    BrokerOptions
-                        .OperatingSystems
-                        .Windows)
+                new(BrokerOptions.OperatingSystems.Windows)
                 {
-                    Title =
-                        "Central Calendar"
+                    Title = "Central Calendar"
                 };
-
 
             _application =
                 PublicClientApplicationBuilder
-                    .Create(
-                        clientId)
-
+                    .Create(clientId)
                     .WithAuthority(
                         AzureCloudInstance.AzurePublic,
                         tenantId)
-
                     .WithDefaultRedirectUri()
-
                     .WithParentActivityOrWindow(
                         () => _parentWindowHandle)
-
-                    .WithBroker(
-                        brokerOptions)
-
+                    .WithBroker(brokerOptions)
                     .Build();
 
-
-            _configuredClientId =
-                clientId;
-
-            _configuredTenantId =
-                tenantId;
+            _configuredClientId = clientId;
+            _configuredTenantId = tenantId;
         }
     }
 }

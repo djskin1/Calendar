@@ -535,4 +535,5 @@
     <sys:String x:Key="UpdateRequiredMessage">Questa versione di Central Calendar è inferiore alla versione minima supportata e deve essere aggiornata.</sys:String>
 
 
+<sys:String x:Key="SyncUsers">Sincronizza utenti</sys:String>
 </ResourceDictionary>

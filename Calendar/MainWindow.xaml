@@ -3471,6 +3471,11 @@
                                         Height="40"
                                         Margin="0,0,10,0"
                                         Click="TestEntraConnectionButton_Click"/>
+								<Button Content="{DynamicResource SyncUsers}"
+                                        Width="140"
+                                        Height="40"
+                                        Margin="0,0,10,10"
+                                        Click="SyncEntraUsersButton_Click"/>
                                 <Button Content="{DynamicResource SyncGroups}"
                                         Width="140"
                                         Height="40"

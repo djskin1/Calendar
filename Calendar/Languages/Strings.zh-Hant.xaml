@@ -530,4 +530,5 @@
     <sys:String x:Key="UpdateAvailableMessage">有較新版本的 Central Calendar 可用。</sys:String>
     <sys:String x:Key="UpdateRequiredMessage">此 Central Calendar 版本低於最低支援版本，必須更新。</sys:String>
 
+<sys:String x:Key="SyncUsers">同步使用者</sys:String>
 </ResourceDictionary>

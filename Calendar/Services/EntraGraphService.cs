@@ -47,23 +47,219 @@ namespace Calendar.Services
         // CONNECTION TEST
         // =================================================
 
-        public async Task<EntraUserProfile>
-            TestConnectionAsync()
+        public async Task<EntraUserProfile> TestConnectionAsync()
         {
             string accessToken =
-                await GetAuthenticationAsync();
-
+                await EntraAuthenticationService
+                    .GetSignInAccessTokenAsync(_parentWindowHandle);
 
             const string url =
                 "https://graph.microsoft.com/v1.0/me" +
                 "?$select=id,displayName,userPrincipalName";
-
 
             return await GetAsync<EntraUserProfile>(
                 url,
                 accessToken);
         }
 
+        // =====================================================
+        // USER SYNCHRONIZATION
+        // =====================================================
+
+        public async Task<int> SyncUsersAsync()
+        {
+            string accessToken =
+                await EntraAuthenticationService
+                    .GetUserSyncAccessTokenAsync(_parentWindowHandle);
+
+            List<EntraGraphUser> entraUsers =
+                await LoadAllUsersAsync(accessToken);
+
+            if (entraUsers.Count == 0)
+            {
+                throw new InvalidOperationException(
+                    "Microsoft Graph returned no users. Synchronization aborted.");
+            }
+
+            using CentralCalendarDbContext database = new();
+
+            Role? defaultRole =
+                await database.Roles
+                    .FirstOrDefaultAsync(role =>
+                        role.Code == "user" &&
+                        role.IsActive);
+
+            if (defaultRole == null)
+            {
+                throw new InvalidOperationException(
+                    "The default User role does not exist.");
+            }
+
+            List<User> databaseUsers =
+                await database.Users
+                    .Include(user => user.UserRoles)
+                    .ToListAsync();
+
+            Dictionary<string, User> usersByObjectId =
+                databaseUsers
+                    .Where(user =>
+                        !string.IsNullOrWhiteSpace(user.EntraObjectId))
+                    .ToDictionary(
+                        user => user.EntraObjectId!,
+                        StringComparer.OrdinalIgnoreCase);
+
+            HashSet<string> receivedObjectIds =
+                new(StringComparer.OrdinalIgnoreCase);
+
+            int synchronizedUsers = 0;
+
+            foreach (EntraGraphUser entraUser in entraUsers)
+            {
+                if (!Guid.TryParse(entraUser.Id, out Guid objectId) ||
+                    string.IsNullOrWhiteSpace(entraUser.UserType) ||
+                    entraUser.AccountEnabled == null)
+                {
+                    throw new InvalidOperationException(
+                        "Microsoft Graph returned incomplete user information.");
+                }
+
+                string entraObjectId = objectId.ToString();
+
+                if (!receivedObjectIds.Add(entraObjectId))
+                {
+                    continue;
+                }
+
+                bool isInternalUser =
+                    string.Equals(
+                        entraUser.UserType,
+                        "Member",
+                        StringComparison.OrdinalIgnoreCase);
+
+                bool isAllowed =
+                    isInternalUser &&
+                    entraUser.AccountEnabled == true;
+
+                usersByObjectId.TryGetValue(
+                    entraObjectId,
+                    out User? databaseUser);
+
+                // Disabled accounts and guests are not imported.
+                // Previously imported accounts are deactivated.
+
+                if (!isAllowed)
+                {
+                    if (databaseUser != null)
+                    {
+                        databaseUser.IsActive = false;
+                    }
+
+                    continue;
+                }
+
+                string displayName =
+                    string.IsNullOrWhiteSpace(entraUser.DisplayName)
+                        ? entraUser.UserPrincipalName ?? entraObjectId
+                        : entraUser.DisplayName;
+
+                string? email =
+                    string.IsNullOrWhiteSpace(entraUser.Mail)
+                        ? entraUser.UserPrincipalName
+                        : entraUser.Mail;
+
+
+                if (databaseUser == null)
+                {
+                    databaseUser = new User
+                    {
+                        EntraObjectId = entraObjectId,
+                        DisplayName = displayName,
+                        Email = email,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    };
+
+                    // Assign the standard User role to new employees.
+
+                    databaseUser.UserRoles.Add(
+                        new UserRole
+                        {
+                            RoleId = defaultRole.Id
+                        });
+
+                    database.Users.Add(databaseUser);
+                }
+                else
+                {
+                    // Update existing employees without replacing
+                    // their identity, assigned roles or calendar data.
+
+                    databaseUser.DisplayName = displayName;
+                    databaseUser.Email = email;
+
+                    // Do not automatically reactivate locally
+                    // disabled Central Calendar accounts.
+                }
+
+                synchronizedUsers++;
+            }
+
+
+            // Deactivate Entra users no longer returned by Graph.
+            // Local users without an EntraObjectId are left untouched.
+
+            foreach (User databaseUser in databaseUsers)
+            {
+                if (!string.IsNullOrWhiteSpace(databaseUser.EntraObjectId) &&
+                    !receivedObjectIds.Contains(databaseUser.EntraObjectId))
+                {
+                    databaseUser.IsActive = false;
+                }
+            }
+
+            await database.SaveChangesAsync();
+
+            return synchronizedUsers;
+        }
+
+        // =====================================================
+        // GRAPH USER PAGINATION
+        // =====================================================
+
+        private async Task<List<EntraGraphUser>>
+            LoadAllUsersAsync(string accessToken)
+        {
+            List<EntraGraphUser> result = new();
+
+            string? nextUrl =
+                "https://graph.microsoft.com/v1.0/users" +
+                "?$select=id,displayName,mail,userPrincipalName," +
+                "accountEnabled,userType" +
+                "&$top=999";
+
+            HashSet<string> visitedPages =
+                new(StringComparer.Ordinal);
+
+            while (!string.IsNullOrWhiteSpace(nextUrl))
+            {
+                if (!visitedPages.Add(nextUrl))
+                {
+                    throw new InvalidOperationException(
+                        "Microsoft Graph returned a repeated page.");
+                }
+
+                EntraGraphCollection<EntraGraphUser> page =
+                    await GetAsync<EntraGraphCollection<EntraGraphUser>>(
+                        nextUrl,
+                        accessToken);
+
+                result.AddRange(page.Value);
+
+                nextUrl = page.NextLink;
+            }
+
+            return result;
+        }
 
         // =================================================
         // GROUP SYNC
@@ -308,6 +504,19 @@ namespace Calendar.Services
                 string url,
                 string accessToken)
         {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? graphUri) ||
+    graphUri.Scheme != Uri.UriSchemeHttps ||
+    !string.Equals(
+        graphUri.Host,
+        "graph.microsoft.com",
+        StringComparison.OrdinalIgnoreCase) ||
+    !string.IsNullOrEmpty(graphUri.UserInfo) ||
+    !graphUri.IsDefaultPort)
+            {
+                throw new InvalidOperationException(
+                    "Invalid Microsoft Graph endpoint.");
+            }
+
             using HttpRequestMessage request =
                 new(
                     HttpMethod.Get,
@@ -374,6 +583,26 @@ namespace Calendar.Services
         public string UserPrincipalName { get; set; } = "";
     }
 
+    public sealed class EntraGraphUser
+    {
+        [JsonPropertyName("id")]
+        public string Id { get; set; } = "";
+
+        [JsonPropertyName("displayName")]
+        public string? DisplayName { get; set; }
+
+        [JsonPropertyName("mail")]
+        public string? Mail { get; set; }
+
+        [JsonPropertyName("userPrincipalName")]
+        public string? UserPrincipalName { get; set; }
+
+        [JsonPropertyName("accountEnabled")]
+        public bool? AccountEnabled { get; set; }
+
+        [JsonPropertyName("userType")]
+        public string? UserType { get; set; }
+    }
 
     public sealed class EntraGraphGroup
     {

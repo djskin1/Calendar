@@ -2150,6 +2150,88 @@ namespace CompanyCalendar
             }
         }
 
+        // =====================================================
+        // ENTRA USER SYNCHRONIZATION
+        // =====================================================
+
+        private async void SyncEntraUsersButton_Click(
+            object sender,
+            RoutedEventArgs e)
+        {
+            if (!_isAuthenticated || !_isLocalAdministrator)
+            {
+                return;
+            }
+
+            Button? syncButton = sender as Button;
+
+            try
+            {
+                if (syncButton != null)
+                {
+                    syncButton.IsEnabled = false;
+                }
+
+                Mouse.OverrideCursor = Cursors.Wait;
+
+                using CentralCalendarDbContext database = new();
+
+                EntraConfiguration? configuration =
+                    await database.entraConfigurations
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(item => item.Id == 1);
+
+                if (configuration == null ||
+                    !configuration.IsEnabled)
+                {
+                    MessageBox.Show(
+                        LocalizationService.Get("EntraNotEnabled"),
+                        LocalizationService.Get("AppName"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                IntPtr windowHandle =
+                    new WindowInteropHelper(this).Handle;
+
+                EntraGraphService entraService =
+                    new(configuration, windowHandle);
+
+                int userCount =
+                    await entraService.SyncUsersAsync();
+
+                await LoadUsersAndAdministratorsAsync();
+
+                await LoadCalendarFromDatabaseAsync();
+
+                MessageBox.Show(
+                    $"{LocalizationService.Get("SyncUsers")}: {userCount}",
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"{LocalizationService.Get("UsersLoadError")}\n\n" +
+                    ex.Message,
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+
+                if (syncButton != null)
+                {
+                    syncButton.IsEnabled = true;
+                }
+            }
+        }
+
         private async void SyncEntraGroupsButton_Click(object sneder, RoutedEventArgs e)
         {
             try
@@ -2976,61 +3058,342 @@ namespace CompanyCalendar
             ShowAccountMenu();
         }
 
-        private void ShowAccountMenu()
+        private async void ShowAccountMenu()
         {
-            bool entraConfigured = false;
+            if (_accountActionInProgress)
+            {
+                return;
+            }
 
-            if (entraConfigured)
+            _accountActionInProgress = true;
+
+            try
+            {
+                ContextMenu menu = new()
+                {
+                    PlacementTarget = this,
+
+                    Placement =
+                        System.Windows.Controls.Primitives
+                            .PlacementMode.MousePoint
+                };
+
+                menu.SetResourceReference(
+                    Control.BackgroundProperty,
+                    "SurfaceBrush");
+
+                menu.SetResourceReference(
+                    Control.ForegroundProperty,
+                    "PrimaryTextBrush");
+
+
+                // =====================================================
+                // SIGN OUT
+                // =====================================================
+
+                if (_isAuthenticated)
+                {
+                    MenuItem signOutItem = new()
+                    {
+                        Header = LocalizationService.Get("SignOut")
+                    };
+
+                    signOutItem.Click += (_, _) =>
+                    {
+                        // Close the application to end the local session.
+                        // Do not sign the user out of Windows or Microsoft 365.
+
+                        Close();
+                    };
+
+                    menu.Items.Add(signOutItem);
+
+                    menu.IsOpen = true;
+
+                    return;
+                }
+
+
+                // =====================================================
+                // CHECK ENTRA CONFIGURATION
+                // =====================================================
+
+                bool entraConfigured = false;
+
+                try
+                {
+                    using CentralCalendarDbContext database = new();
+
+                    entraConfigured =
+                        await database.entraConfigurations
+                            .AnyAsync(item =>
+                                item.Id == 1 &&
+                                item.IsEnabled &&
+                                item.ClientId != "" &&
+                                item.TenantId != "");
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        ex.Message,
+                        LocalizationService.Get("AppName"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+
+
+                // =====================================================
+                // MICROSOFT SIGN-IN
+                // =====================================================
+
+                if (entraConfigured)
+                {
+                    MenuItem microsoftItem = new()
+                    {
+                        Header =
+                            $"{LocalizationService.Get("SignIn")} - Microsoft"
+                    };
+
+                    microsoftItem.Click += async (_, _) =>
+                    {
+                        await SignInWithMicrosoftAsync();
+                    };
+
+                    menu.Items.Add(microsoftItem);
+
+                    menu.Items.Add(new Separator());
+                }
+
+
+                // =====================================================
+                // LOCAL ADMINISTRATOR
+                // =====================================================
+
+                MenuItem localAdminItem = new()
+                {
+                    Header = LocalizationService.Get("Locadmin")
+                };
+
+                localAdminItem.Click += async (_, _) =>
+                {
+                    await SignInLocalAdministratorAsync();
+                };
+
+                menu.Items.Add(localAdminItem);
+
+                menu.IsOpen = true;
+            }
+            finally
+            {
+                _accountActionInProgress = false;
+            }
+        }
+
+        // =====================================================
+        // MICROSOFT SIGN-IN
+        // =====================================================
+
+        private async Task SignInWithMicrosoftAsync()
+        {
+            if (_isAuthenticated || _accountActionInProgress)
+            {
+                return;
+            }
+
+            _accountActionInProgress = true;
+
+            try
+            {
+                Mouse.OverrideCursor = Cursors.Wait;
+
+                using CentralCalendarDbContext database = new();
+
+                EntraConfiguration? configuration =
+                    await database.entraConfigurations
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(item => item.Id == 1);
+
+                if (configuration == null ||
+                    !configuration.IsEnabled)
+                {
+                    throw new InvalidOperationException(
+                        LocalizationService.Get("EntraNotEnabled"));
+                }
+
+                IntPtr windowHandle =
+                    new WindowInteropHelper(this).Handle;
+
+                EntraGraphService entraService =
+                    new(configuration, windowHandle);
+
+
+                // Authenticate with Microsoft and retrieve
+                // the identity of the signed-in user.
+
+                EntraUserProfile profile =
+                    await entraService.TestConnectionAsync();
+
+                if (!Guid.TryParse(profile.Id, out Guid objectId))
+                {
+                    throw new UnauthorizedAccessException(
+                        "Invalid Microsoft Entra identity.");
+                }
+
+                string entraObjectId = objectId.ToString();
+
+
+                // Match the authenticated identity to the
+                // synchronized Central Calendar user.
+
+                User? user =
+                    await database.Users
+                        .AsNoTracking()
+                        .SingleOrDefaultAsync(item =>
+                            item.EntraObjectId == entraObjectId &&
+                            item.IsActive);
+
+                if (user == null)
+                {
+                    throw new UnauthorizedAccessException(
+                        "Your account has not been synchronized " +
+                        "or is not enabled in Central Calendar.");
+                }
+
+
+                // Require an active Central Calendar role.
+
+                bool hasActiveRole =
+                    await database.UserRoles
+                        .AnyAsync(item =>
+                            item.UserId == user.Id &&
+                            item.Role != null &&
+                            item.Role.IsActive);
+
+                if (!hasActiveRole)
+                {
+                    throw new UnauthorizedAccessException(
+                        "No active Central Calendar role is assigned.");
+                }
+
+
+                // =====================================================
+                // SUCCESSFUL AUTHENTICATION
+                // =====================================================
+
+                _currentEntraUserId = user.Id;
+
+                _currentUserName =
+                    string.IsNullOrWhiteSpace(user.DisplayName)
+                        ? profile.DisplayName
+                        : user.DisplayName;
+
+                _isAuthenticated = true;
+
+                _isLocalAdministrator = false;
+
+                _isEntraGlobalAdministrator = false;
+
+                UpdateAdminAccess();
+            }
+            catch (Exception ex)
             {
                 MessageBox.Show(
-                    "Microsoft sign-in will be available here.",
-                    "Account",
+                    ex.Message,
+                    LocalizationService.Get("AppName"),
                     MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
 
+                _accountActionInProgress = false;
+            }
+        }
+
+        // =====================================================
+        // LOCAL ADMINISTRATOR SIGN-IN
+        // =====================================================
+
+        private async Task SignInLocalAdministratorAsync()
+        {
+            if (_isAuthenticated || _accountActionInProgress)
+            {
                 return;
             }
 
-            LocalAdminLoginWindow loginWindow = new()
-            {
-                Owner = this
-            };
+            _accountActionInProgress = true;
 
-            bool? result = loginWindow.ShowDialog();
-
-            // Niet succesvol ingelogd / Cancel
-            if (result != true)
+            try
             {
-                return;
+                LocalAdminLoginWindow loginWindow = new()
+                {
+                    Owner = this
+                };
+
+                bool? result = loginWindow.ShowDialog();
+
+                if (result != true)
+                {
+                    return;
+                }
+
+                using CentralCalendarDbContext database = new();
+
+                bool hasAdministratorRole =
+                    await database.LocalAdministrators
+                        .AnyAsync(admin =>
+                            admin.Username == loginWindow.Username &&
+                            admin.IsEnabled &&
+                            admin.LocalAdministratorRoles.Any(item =>
+                                item.Role != null &&
+                                item.Role.Code == "administrator" &&
+                                item.Role.IsActive));
+
+                if (!hasAdministratorRole)
+                {
+                    throw new UnauthorizedAccessException(
+                        "The account does not have the Administrator role.");
+                }
+
+                _currentEntraUserId = null;
+
+                _isAuthenticated = true;
+                _isLocalAdministrator = true;
+                _isEntraGlobalAdministrator = false;
+
+                _currentUserName =
+                    loginWindow.AuthenticatedAdminDisplayName
+                    ?? loginWindow.Username;
+
+                UpdateAdminAccess();
             }
-
-            // SUCCESVOL INGelogd
-            _isAuthenticated = true;
-            _isLocalAdministrator = true;
-            _isEntraGlobalAdministrator = false;
-
-            _currentUserName =
-                loginWindow.AuthenticatedAdminDisplayName
-                ?? loginWindow.Username;
-
-            // Jouw bestaande methode gebruiken
-            UpdateAdminAccess();
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                _accountActionInProgress = false;
+            }
         }
 
         private void UpdateAdminAccess()
         {
             bool isAdministrator =
-                _isLocalAdministrator ||
-                _isEntraGlobalAdministrator;
+                _isAuthenticated &&
+                (_isLocalAdministrator ||
+                 _isEntraGlobalAdministrator);
 
-            // Admin alleen zichtbaar voor administrators
             AdminButton.Visibility =
                 isAdministrator
                     ? Visibility.Visible
                     : Visibility.Collapsed;
 
-            // Voor onze huidige test:
-            // Settings pas zichtbaar nadat iemand is ingelogd
             SettingsButton.Visibility =
                 _isAuthenticated
                     ? Visibility.Visible
@@ -3048,15 +3411,17 @@ namespace CompanyCalendar
             }
 
             LoggedInUserText.Text =
-                _currentUserName ?? "Local Administrator";
+                _currentUserName ?? "";
 
             if (_isLocalAdministrator)
             {
-                LoginTypeText.Text = "Local Administrator";
+                LoginTypeText.Text =
+                    LocalizationService.Get("Locadmin");
             }
-            else if (_isEntraGlobalAdministrator)
+            else
             {
-                LoginTypeText.Text = "Microsoft Entra ID";
+                LoginTypeText.Text =
+                    LocalizationService.Get("EntraId");
             }
         }
 

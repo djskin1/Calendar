@@ -531,4 +531,5 @@
     <sys:String x:Key="UpdateRequiredMessage">此 Central Calendar 版本低于最低支持版本，必须更新。</sys:String>
 
 
+<sys:String x:Key="SyncUsers">同步用户</sys:String>
 </ResourceDictionary>

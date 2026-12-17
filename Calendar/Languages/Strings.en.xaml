@@ -993,4 +993,5 @@
     <sys:String x:Key="UpdateRequiredMessage">This version of Central Calendar is below the minimum supported version and must be updated.</sys:String>
 
 
+<sys:String x:Key="SyncUsers">Sync users</sys:String>
 </ResourceDictionary>

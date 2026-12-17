@@ -529,4 +529,5 @@
     <sys:String x:Key="UpdateAvailableMessage">Central Calendar का नया संस्करण उपलब्ध है।</sys:String>
     <sys:String x:Key="UpdateRequiredMessage">Central Calendar का यह संस्करण न्यूनतम समर्थित संस्करण से नीचे है और इसे अपडेट करना आवश्यक है।</sys:String>
 
+<sys:String x:Key="SyncUsers">उपयोगकर्ता सिंक करें</sys:String>
 </ResourceDictionary>

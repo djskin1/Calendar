@@ -47,7 +47,7 @@ namespace Calendar.Data
             DbContextOptionsBuilder optionsBuilder)
         {
             optionsBuilder.UseSqlServer(
-                @"Server=.\SQLEXPRESS;
+                @"Server=(localdb)\MSSQLLocalDB;
                   Database=CentralCalendar;
                   Trusted_Connection=True;
                   TrustServerCertificate=True;");
