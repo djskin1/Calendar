@@ -33,6 +33,8 @@ namespace CompanyCalendar
         private bool _isAuthenticated = false;
         private bool _isLocalAdministrator = false;
         private bool _isEntraGlobalAdministrator = false;
+        private int? _currentEntraUserId;
+        private bool _accountActionInProgress = false;
         private byte[]? _brandingLogoData;
         private string? _brandingLogoFileName;
         private string? _brandingLogoContentType;
