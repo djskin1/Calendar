@@ -1,47 +1,85 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-      <OutputType>WinExe</OutputType>
-      <TargetFramework>net10.0-windows</TargetFramework>
-      <Nullable>enable</Nullable>
-      <ImplicitUsings>enable</ImplicitUsings>
-      <UseWPF>true</UseWPF>
-	  <Version>2.0.0</Version>
-	  <AssemblyVersion>2.0.0</AssemblyVersion>
-	  <FileVersion>2.0.0</FileVersion>
-  </PropertyGroup>
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net10.0-windows</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<UseWPF>true</UseWPF>
 
-  <ItemGroup>
-    <None Remove="Images\cardialysis-logo.svg" />
-    <None Remove="Images\Logo.png" />
-  </ItemGroup>
-	
+		<Version>2.0.0</Version>
+		<AssemblyVersion>2.0.0</AssemblyVersion>
+		<FileVersion>2.0.0</FileVersion>
+	</PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.11">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.11" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.11">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
-    <PackageReference Include="Microsoft.Identity.Client" Version="4.90.0" />
-    <PackageReference Include="Microsoft.Identity.Client.Broker" Version="4.90.0" />
-    <PackageReference Include="SharpVectors.Wpf" Version="1.8.5" />
-  </ItemGroup>
 
-  <ItemGroup>
-    <Resource Include="Images\cardialysis-logo.svg" />
-	<Resource Include="Images\icon.png" />
-	<Resource Include="Images\Logo.png" />
-  </ItemGroup>
+	<ItemGroup>
+		<None Remove="Images\cardialysis-logo.svg" />
+		<None Remove="Images\Logo.png" />
+	</ItemGroup>
 
-  <ItemGroup>
-    <Page Update="Languages\Strings.fy.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
+
+	<ItemGroup>
+
+		<PackageReference
+            Include="Microsoft.EntityFrameworkCore.Design"
+            Version="10.0.16">
+
+			<IncludeAssets>
+				runtime; build; native; contentfiles; analyzers; buildtransitive
+			</IncludeAssets>
+
+			<PrivateAssets>all</PrivateAssets>
+
+		</PackageReference>
+
+
+		<PackageReference
+            Include="Microsoft.EntityFrameworkCore.SqlServer"
+            Version="10.0.16" />
+
+
+		<PackageReference
+            Include="Microsoft.EntityFrameworkCore.Tools"
+            Version="10.0.16">
+
+			<IncludeAssets>
+				runtime; build; native; contentfiles; analyzers; buildtransitive
+			</IncludeAssets>
+
+			<PrivateAssets>all</PrivateAssets>
+
+		</PackageReference>
+
+
+		<PackageReference
+            Include="Microsoft.Identity.Client"
+            Version="4.94.0" />
+
+
+		<PackageReference
+            Include="Microsoft.Identity.Client.Broker"
+            Version="4.94.0" />
+
+
+		<PackageReference
+            Include="SharpVectors.Wpf"
+            Version="1.8.6" />
+
+	</ItemGroup>
+
+
+	<ItemGroup>
+		<Resource Include="Images\cardialysis-logo.svg" />
+		<Resource Include="Images\icon.png" />
+		<Resource Include="Images\Logo.png" />
+	</ItemGroup>
+
+
+	<ItemGroup>
+		<Page Update="Languages\Strings.fy.xaml">
+			<Generator>MSBuild:Compile</Generator>
+		</Page>
+	</ItemGroup>
 
 </Project>
