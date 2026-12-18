@@ -33,6 +33,7 @@ namespace CompanyCalendar
         private bool _isAuthenticated = false;
         private bool _isLocalAdministrator = false;
         private bool _isEntraGlobalAdministrator = false;
+        private bool _isEntraAppAdministrator = false;
         private int? _currentEntraUserId;
         private bool _accountActionInProgress = false;
         private byte[]? _brandingLogoData;
@@ -56,7 +57,11 @@ namespace CompanyCalendar
         private readonly ObservableCollection<SearchResultItem>
             _searchResults = new();
 
-
+        private bool HasAdminAccess =>
+            _isAuthenticated &&
+            (_isLocalAdministrator ||
+            _isEntraGlobalAdministrator ||
+            _isEntraAppAdministrator);
 
         private readonly DispatcherTimer _searchTimer =
             new DispatcherTimer();
@@ -77,51 +82,7 @@ namespace CompanyCalendar
 
         private void UpdateAccountAccess()
         {
-            bool isLocalAdministrator = IsLocalAdministrator();
-
-            // Entra Global Administrator check will be added
-            // when Microsoft authentication is implemented.
-            bool isAdministrator =
-                _isLocalAdministrator ||
-                _isEntraGlobalAdministrator;
-
-            AdminButton.Visibility =
-                isAdministrator
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
-
-            SettingsButton.Visibility =
-                _isAuthenticated
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
-
-            if (!_isAuthenticated)
-            {
-                LoggedInUserText.Text = LocalizationService.Get("NotLoggedIn");
-
-                LoginTypeText.Text = LocalizationService.Get("localCalendar");
-
-                UserProfileImage.Visibility = Visibility.Collapsed;
-
-                UserProfileIcon.Visibility = Visibility.Visible;
-
-                return;
-            }
-
-            LoggedInUserText.Text = _currentUserName ?? "User";
-
-            if (_isLocalAdministrator)
-            {
-                LoginTypeText.Text = LocalizationService.Get("localAdmin");
-            }
-            else if (_isEntraGlobalAdministrator)
-            {
-                LoginTypeText.Text = LocalizationService.Get("entraAdmin");
-            }
-            else
-            {
-                LoginTypeText.Text = LocalizationService.Get("regularUser");
-            }
+            UpdateAdminAccess();
         }
 
         private async Task TestDatabaseConnectionAsync()
@@ -2160,7 +2121,7 @@ namespace CompanyCalendar
             object sender,
             RoutedEventArgs e)
         {
-            if (!_isAuthenticated || !_isLocalAdministrator)
+            if (!HasAdminAccess)
             {
                 return;
             }
@@ -3001,6 +2962,11 @@ namespace CompanyCalendar
             object sender,
             RoutedEventArgs e)
         {
+            if (!HasAdminAccess)
+            {
+                return;
+            }
+
             HideAllPages();
             AdminPage.Visibility = Visibility.Visible;
             ShowAdminHome();
@@ -3295,6 +3261,14 @@ namespace CompanyCalendar
 
                 _isEntraGlobalAdministrator = false;
 
+                _isEntraAppAdministrator =
+                    await database.UserRoles
+                    .AnyAsync(item =>
+                    item.UserId == user.Id &&
+                    item.Role != null &&
+                    item.Role.IsActive &&
+                    item.Role.Code == "administrator");
+
                 UpdateAdminAccess();
             }
             catch (Exception ex)
@@ -3363,6 +3337,7 @@ namespace CompanyCalendar
                 _isAuthenticated = true;
                 _isLocalAdministrator = true;
                 _isEntraGlobalAdministrator = false;
+                _isEntraAppAdministrator = false;
 
                 _currentUserName =
                     loginWindow.AuthenticatedAdminDisplayName
@@ -3386,13 +3361,8 @@ namespace CompanyCalendar
 
         private void UpdateAdminAccess()
         {
-            bool isAdministrator =
-                _isAuthenticated &&
-                (_isLocalAdministrator ||
-                 _isEntraGlobalAdministrator);
-
             AdminButton.Visibility =
-                isAdministrator
+                HasAdminAccess
                     ? Visibility.Visible
                     : Visibility.Collapsed;
 
@@ -3419,6 +3389,11 @@ namespace CompanyCalendar
             {
                 LoginTypeText.Text =
                     LocalizationService.Get("Locadmin");
+            }
+            else if (HasAdminAccess)
+            {
+                LoginTypeText.Text =
+                    $"{LocalizationService.Get("EntraId")} - Administrator";
             }
             else
             {
