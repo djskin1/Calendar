@@ -50,13 +50,36 @@ namespace Calendar.Data
         public DbSet<OutOfOfficeSnapshot> OutOfOfficeSnapshots => Set<OutOfOfficeSnapshot>();
 
         protected override void OnConfiguring(
-            DbContextOptionsBuilder optionsBuilder)
+    DbContextOptionsBuilder optionsBuilder)
         {
-            optionsBuilder.UseSqlServer(
+            if (optionsBuilder.IsConfigured)
+            {
+                return;
+            }
+
+            string connectionString =
+                Environment.MachineName.ToUpperInvariant() switch
+                {
+                    // HOME PC
+                    "DJSKIN-PC" =>
+                @"Server=.\SQLEXPRESS;
+              Database=CentralCalendar;
+              Trusted_Connection=True;
+              TrustServerCertificate=True;",
+
+                    // WORK PC
+                    "PC0001" =>
                 @"Server=(localdb)\MSSQLLocalDB;
-                  Database=CentralCalendar;
-                  Trusted_Connection=True;
-                  TrustServerCertificate=True;");
+              Database=CentralCalendar;
+              Trusted_Connection=True;
+              TrustServerCertificate=True;",
+
+                    // UNKNOWN COMPUTER
+                    _ => throw new InvalidOperationException(
+                $"Database not configured for {Environment.MachineName}")
+                };
+
+            optionsBuilder.UseSqlServer(connectionString);
         }
 
         protected override void OnModelCreating(
