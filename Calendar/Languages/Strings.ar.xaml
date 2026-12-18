@@ -537,5 +537,11 @@
     <sys:String x:Key="RevokeAccess">إلغاء الوصول</sys:String>
     <sys:String x:Key="EmployeeSignInRequired">سجل الدخول أولاً باستخدام حساب الموظف.</sys:String>
     <sys:String x:Key="CalendarEntryAccessDenied">ليس لديك إذن لتعديل هذا التقويم.</sys:String>
+
+    <sys:String x:Key="OooStartTime">وقت البدء</sys:String>
+    <sys:String x:Key="OooEndTime">وقت الانتهاء</sys:String>
+    <sys:String x:Key="OooDepartureTime">وقت المغادرة</sys:String>
+    <sys:String x:Key="OooNotesDescription">سيتم استخدام الملاحظات كردود تلقائية داخلية في Microsoft 365.</sys:String>
 </ResourceDictionary>
+
 

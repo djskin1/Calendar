@@ -47,11 +47,14 @@ namespace Calendar.Services
         // CONNECTION TEST
         // =================================================
 
-        public async Task<EntraUserProfile> TestConnectionAsync()
+        public async Task<EntraUserProfile> TestConnectionAsync(
+            bool rememberSignIn = false)
         {
             string accessToken =
                 await EntraAuthenticationService
-                    .GetSignInAccessTokenAsync(_parentWindowHandle);
+                    .GetSignInAccessTokenAsync(
+                        _parentWindowHandle,
+                        rememberSignIn);
 
             const string url =
                 "https://graph.microsoft.com/v1.0/me" +

@@ -537,5 +537,11 @@
     <sys:String x:Key="RevokeAccess">पहुँच रद्द करें</sys:String>
     <sys:String x:Key="EmployeeSignInRequired">पहले अपने कर्मचारी खाते से साइन इन करें।</sys:String>
     <sys:String x:Key="CalendarEntryAccessDenied">आपको इस कैलेंडर को संपादित करने की अनुमति नहीं है।</sys:String>
+
+    <sys:String x:Key="OooStartTime">प्रारंभ समय</sys:String>
+    <sys:String x:Key="OooEndTime">समाप्ति समय</sys:String>
+    <sys:String x:Key="OooDepartureTime">प्रस्थान समय</sys:String>
+    <sys:String x:Key="OooNotesDescription">नोट्स Microsoft 365 में आंतरिक स्वचालित उत्तर के रूप में उपयोग किए जाएंगे।</sys:String>
 </ResourceDictionary>
+
 

@@ -550,6 +550,12 @@
     <sys:String x:Key="RevokeAccess">Tagong ynlûke</sys:String>
     <sys:String x:Key="EmployeeSignInRequired">Meld dy earst oan mei dyn meiwurkersaccount.</sys:String>
     <sys:String x:Key="CalendarEntryAccessDenied">Do hast gjin tastimming om dizze kalinder te bewurkjen.</sys:String>
+
+    <sys:String x:Key="OooStartTime">Begjintiid</sys:String>
+    <sys:String x:Key="OooEndTime">Eintiid</sys:String>
+    <sys:String x:Key="OooDepartureTime">Fertrektiid</sys:String>
+    <sys:String x:Key="OooNotesDescription">Opmerkingen wurde brûkt as ynterne automatyske antwurden yn Microsoft 365.</sys:String>
 </ResourceDictionary>
+
 
 

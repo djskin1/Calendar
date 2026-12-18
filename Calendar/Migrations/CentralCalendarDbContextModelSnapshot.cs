@@ -970,6 +970,12 @@ namespace Calendar.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("OutOfOfficeEndUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("OutOfOfficeStartUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Recurrence")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");

@@ -538,5 +538,11 @@
     <sys:String x:Key="RevokeAccess">アクセスを取り消す</sys:String>
     <sys:String x:Key="EmployeeSignInRequired">従業員アカウントでサインインしてください。</sys:String>
     <sys:String x:Key="CalendarEntryAccessDenied">このカレンダーを編集する権限がありません。</sys:String>
+
+    <sys:String x:Key="OooStartTime">開始時刻</sys:String>
+    <sys:String x:Key="OooEndTime">終了時刻</sys:String>
+    <sys:String x:Key="OooDepartureTime">退出時刻</sys:String>
+    <sys:String x:Key="OooNotesDescription">メモは Microsoft 365 の内部自動応答として使用されます。</sys:String>
 </ResourceDictionary>
+
 

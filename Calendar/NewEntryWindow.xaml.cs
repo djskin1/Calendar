@@ -10,6 +10,8 @@ using System.ComponentModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Globalization;
+using System.Windows.Interop;
 
 namespace CompanyCalendar
 {
@@ -177,6 +179,133 @@ namespace CompanyCalendar
                 status.DisplayName);
         }
 
+        // =====================================================
+        // OUT OF OFFICE TIME VISIBILITY
+        // =====================================================
+
+        private void StatusComboBox_SelectionChanged(
+            object sender,
+            SelectionChangedEventArgs e)
+        {
+            if (OutOfOfficeTimePanel == null ||
+                OooStartTimeLabel == null ||
+                OooStartTimeTextBox == null ||
+                OooEndTimeTextBox == null)
+            {
+                return;
+            }
+
+            if (StatusComboBox.SelectedItem
+                is not CalendarStatusOption option)
+            {
+                OutOfOfficeTimePanel.Visibility =
+                    Visibility.Collapsed;
+
+                return;
+            }
+
+            bool requiresOoo =
+                OutOfOfficeService
+                    .RequiresOutOfOffice(option.Code);
+
+            OutOfOfficeTimePanel.Visibility =
+                requiresOoo
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+
+            if (!requiresOoo)
+            {
+                return;
+            }
+
+            bool departureTime =
+                OutOfOfficeService
+                    .RequiresDepartureTime(option.Code);
+
+            OooStartTimeLabel.SetResourceReference(
+                TextBlock.TextProperty,
+                departureTime
+                    ? "OooDepartureTime"
+                    : "OooStartTime");
+
+            OooStartTimeTextBox.Text =
+                departureTime ? "" : "00:00";
+
+            OooEndTimeTextBox.Text = "24:00";
+        }
+
+
+        // =====================================================
+        // VALIDATE OUT OF OFFICE TIMES
+        // =====================================================
+
+        private bool TryGetOutOfOfficePeriod(
+            DateTime selectedDate,
+            out DateTime startUtc,
+            out DateTime endUtc)
+        {
+            startUtc = default;
+            endUtc = default;
+
+            if (!TimeSpan.TryParseExact(
+                    OooStartTimeTextBox.Text.Trim(),
+                    @"hh\:mm",
+                    CultureInfo.InvariantCulture,
+                    out TimeSpan start))
+            {
+                return false;
+            }
+
+            TimeSpan end;
+
+            if (OooEndTimeTextBox.Text.Trim() == "24:00")
+            {
+                end = TimeSpan.FromDays(1);
+            }
+            else if (!TimeSpan.TryParseExact(
+                         OooEndTimeTextBox.Text.Trim(),
+                         @"hh\:mm",
+                         CultureInfo.InvariantCulture,
+                         out end))
+            {
+                return false;
+            }
+
+            if (end <= start)
+            {
+                return false;
+            }
+
+            DateTime localStart =
+                DateTime.SpecifyKind(
+                    selectedDate.Date.Add(start),
+                    DateTimeKind.Unspecified);
+
+            DateTime localEnd =
+                DateTime.SpecifyKind(
+                    selectedDate.Date.Add(end),
+                    DateTimeKind.Unspecified);
+
+            TimeZoneInfo zone = TimeZoneInfo.Local;
+
+            if (zone.IsInvalidTime(localStart) ||
+                zone.IsInvalidTime(localEnd) ||
+                zone.IsAmbiguousTime(localStart) ||
+                zone.IsAmbiguousTime(localEnd))
+            {
+                return false;
+            }
+
+            startUtc =
+                TimeZoneInfo.ConvertTimeToUtc(
+                    localStart, zone);
+
+            endUtc =
+                TimeZoneInfo.ConvertTimeToUtc(
+                    localEnd, zone);
+
+            return true;
+        }
 
         // =====================================================
         // RECURRENCE
@@ -240,18 +369,13 @@ namespace CompanyCalendar
         // =====================================================
 
         private async void SaveButton_Click(
-            object sender,
-            RoutedEventArgs e)
+    object sender,
+    RoutedEventArgs e)
         {
             if (_isSaving)
             {
                 return;
             }
-
-
-            // =============================================
-            // VALIDATE EMPLOYEE
-            // =============================================
 
             if (EmployeeComboBox.SelectedItem
                 is not User selectedUser)
@@ -262,11 +386,6 @@ namespace CompanyCalendar
 
                 return;
             }
-
-
-            // =============================================
-            // VALIDATE DATE
-            // =============================================
 
             if (EntryDatePicker.SelectedDate
                 is not DateTime selectedDate)
@@ -280,11 +399,6 @@ namespace CompanyCalendar
 
             selectedDate = selectedDate.Date;
 
-
-            // =============================================
-            // VALIDATE STATUS
-            // =============================================
-
             if (StatusComboBox.SelectedItem
                 is not CalendarStatusOption selectedStatusOption)
             {
@@ -294,11 +408,6 @@ namespace CompanyCalendar
 
                 return;
             }
-
-
-            // =============================================
-            // WEEKEND CHECK
-            // =============================================
 
             if (selectedDate.DayOfWeek == DayOfWeek.Saturday ||
                 selectedDate.DayOfWeek == DayOfWeek.Sunday)
@@ -310,169 +419,283 @@ namespace CompanyCalendar
                 return;
             }
 
-
             int selectedUserId = selectedUser.Id;
 
             int selectedStatusId = selectedStatusOption.Id;
+
+            string statusCode = selectedStatusOption.Code;
 
             string recurrence = GetSelectedRecurrence();
 
             string? notes =
                 string.IsNullOrWhiteSpace(NotesTextBox.Text)
-
                     ? null
-
                     : NotesTextBox.Text.Trim();
 
+            bool requiresOutOfOffice =
+                OutOfOfficeService
+                    .RequiresOutOfOffice(statusCode);
+
+            bool requiresMailboxUpdate =
+                requiresOutOfOffice || statusCode == "OFFI";
+
+            DateTime? oooStartUtc = null;
+            DateTime? oooEndUtc = null;
+
+
+            // =====================================================
+            // VALIDATE OUT OF OFFICE PERIOD
+            // =====================================================
+
+            if (requiresOutOfOffice)
+            {
+                if (!TryGetOutOfOfficePeriod(
+                        selectedDate,
+                        out DateTime startUtc,
+                        out DateTime endUtc))
+                {
+                    ShowWarning(
+                        "OooInvalidTime",
+                        "Enter a valid start and end time (HH:mm).");
+
+                    return;
+                }
+
+                oooStartUtc = startUtc;
+                oooEndUtc = endUtc;
+
+                if (string.IsNullOrWhiteSpace(notes))
+                {
+                    notes = GetText(
+                        "DefaultOutOfOfficeMessage",
+                        "Thank you for your message.\n\n" +
+                        "I am currently out of the office " +
+                        "and will respond upon my return.\n\n" +
+                        "Kind regards");
+                }
+            }
+
+
+            // =====================================================
+            // SAVE CENTRAL CALENDAR ENTRY
+            // =====================================================
+
+            _isSaving = true;
+            SaveEntryButton.IsEnabled = false;
 
             try
             {
-                _isSaving = true;
-
-                SaveEntryButton.IsEnabled = false;
-
-                using CentralCalendarDbContext database =
-                    new();
-
-                await using var transaction =
-                    await database.Database.BeginTransactionAsync(
-                        System.Data.IsolationLevel.Serializable);
-
-
-                // =========================================
-                // VERIFY CALENDAR PERMISSIONS
-                // =========================================
-
-                bool canEdit =
-                    await CalendarDelegationService
-                        .CanEditCalendarAsync(
-                            database,
-                            _currentUserId,
-                            selectedUserId);
-
-                if (!canEdit)
+                using (CentralCalendarDbContext database = new())
                 {
-                    ShowWarning(
-                        "CalendarEntryAccessDenied",
-                        "You do not have permission to edit this calendar.");
+                    await using var transaction =
+                        await database.Database.BeginTransactionAsync(
+                            System.Data.IsolationLevel.Serializable);
 
-                    return;
+                    bool canEdit =
+                        await CalendarDelegationService
+                            .CanEditCalendarAsync(
+                                database,
+                                _currentUserId,
+                                selectedUserId);
+
+                    if (!canEdit)
+                    {
+                        ShowWarning(
+                            "CalendarEntryAccessDenied",
+                            "You do not have permission to edit this calendar.");
+
+                        return;
+                    }
+
+                    CalendarStatus? selectedStatus =
+                        await database.CalendarStatuses
+                            .AsNoTracking()
+                            .FirstOrDefaultAsync(status =>
+                                status.Id == selectedStatusId &&
+                                status.Code == statusCode &&
+                                status.IsActive &&
+                                status.IsSelectable);
+
+                    if (selectedStatus == null)
+                    {
+                        ShowWarning(
+                            "SelectStatus",
+                            "Please select an available calendar status.");
+
+                        return;
+                    }
+
+                    bool isPublicHoliday =
+                        await database.PublicHolidays
+                            .AnyAsync(holiday =>
+                                holiday.IsActive &&
+                                holiday.IsOfficialPublicHoliday &&
+                                holiday.Date == selectedDate &&
+
+                                database.PublicHolidayCountries.Any(
+                                    country =>
+                                        country.IsSelected &&
+                                        country.IsBlockingCountry &&
+                                        country.CountryCode ==
+                                            holiday.CountryCode));
+
+                    if (isPublicHoliday)
+                    {
+                        ShowWarning(
+                            "CannotCreateOnHoliday",
+                            "Calendar entries cannot be created on this public holiday.");
+
+                        return;
+                    }
+
+                    CalendarEntry? existing =
+                        await database.CalendarEntries
+                            .FirstOrDefaultAsync(entry =>
+                                entry.UserId == selectedUserId &&
+                                entry.Date == selectedDate);
+
+                    if (existing == null)
+                    {
+                        database.CalendarEntries.Add(
+                            new CalendarEntry
+                            {
+                                UserId = selectedUserId,
+
+                                Date = selectedDate,
+
+                                StatusCode = statusCode,
+
+                                Recurrence = recurrence,
+
+                                Notes = notes,
+
+                                OutOfOfficeStartUtc = oooStartUtc,
+
+                                OutOfOfficeEndUtc = oooEndUtc,
+
+                                CreatedAt = DateTime.UtcNow
+                            });
+                    }
+                    else
+                    {
+                        existing.StatusCode = statusCode;
+
+                        existing.Recurrence = recurrence;
+
+                        existing.Notes = notes;
+
+                        existing.OutOfOfficeStartUtc = oooStartUtc;
+
+                        existing.OutOfOfficeEndUtc = oooEndUtc;
+
+                        existing.ModifiedAt = DateTime.UtcNow;
+                    }
+
+                    await database.SaveChangesAsync();
+
+                    await transaction.CommitAsync();
                 }
 
 
-                // =========================================
-                // VERIFY CURRENT STATUS
-                // =========================================
+                // =============================================
+                // SYNCHRONIZE MICROSOFT 365
+                // =============================================
 
-                CalendarStatus? selectedStatus =
-                    await database.CalendarStatuses
-                        .AsNoTracking()
-                        .FirstOrDefaultAsync(status =>
-                            status.Id == selectedStatusId &&
-                            status.IsActive &&
-                            status.IsSelectable);
-
-                if (selectedStatus == null)
+                if (requiresMailboxUpdate)
                 {
-                    ShowWarning(
-                        "SelectStatus",
-                        "Please select an available calendar status.");
-
-                    return;
-                }
-
-
-                // =========================================
-                // BLOCKING PUBLIC HOLIDAY
-                // =========================================
-
-                bool isPublicHoliday =
-                    await database.PublicHolidays
-                        .AnyAsync(holiday =>
-                            holiday.IsActive &&
-                            holiday.IsOfficialPublicHoliday &&
-                            holiday.Date == selectedDate &&
-
-                            database.PublicHolidayCountries.Any(
-                                country =>
-                                    country.IsSelected &&
-                                    country.IsBlockingCountry &&
-                                    country.CountryCode ==
-                                        holiday.CountryCode));
-
-                if (isPublicHoliday)
-                {
-                    ShowWarning(
-                        "CannotCreateOnHoliday",
-                        "Calendar entries cannot be created on this public holiday.");
-
-                    return;
-                }
-
-
-                // =========================================
-                // FIND EXISTING ENTRY
-                // =========================================
-
-                CalendarEntry? existing =
-                    await database.CalendarEntries
-                        .FirstOrDefaultAsync(entry =>
-                            entry.UserId == selectedUserId &&
-                            entry.Date == selectedDate);
-
-
-                // =========================================
-                // CREATE NEW ENTRY
-                // =========================================
-
-                if (existing == null)
-                {
-                    database.CalendarEntries.Add(
-                        new CalendarEntry
+                    if (selectedUserId != _currentUserId)
+                    {
+                        ShowWarning(
+                            "OooDelegatedMailbox",
+                            "Calendar entry saved. Outlook synchronization " +
+                            "for delegated employees requires the central service.");
+                    }
+                    else
+                    {
+                        try
                         {
-                            UserId = selectedUserId,
+                            IntPtr windowHandle =
+                                new WindowInteropHelper(this).Handle;
 
-                            Date = selectedDate,
+                            string result =
+                                await OutOfOfficeService.ApplyAsync(
+                                    windowHandle,
+                                    selectedUser.EntraObjectId ?? "",
+                                    statusCode,
+                                    selectedDate,
+                                    oooStartUtc,
+                                    oooEndUtc,
+                                    notes,
+                                    () =>
+                                        MessageBox.Show(
+                                            GetText(
+                                                "OooConfirmReplacement",
+                                                "An Out of Office configuration " +
+                                                "already exists. Replace or disable it?"),
 
-                            StatusCode =
-                                selectedStatus.Code,
+                                            "Microsoft 365 – Out of Office",
 
-                            Recurrence = recurrence,
+                                            MessageBoxButton.YesNo,
 
-                            Notes = notes,
+                                            MessageBoxImage.Question,
 
-                            CreatedAt = DateTime.UtcNow
-                        });
+                                            MessageBoxResult.No)
+
+                                        == MessageBoxResult.Yes);
+
+                            string? message = result switch
+                            {
+                                "Scheduled" => GetText(
+                                    "OooScheduled",
+                                    "Out of Office has been scheduled in Microsoft 365."),
+
+                                "Disabled" => GetText(
+                                    "OooDisabled",
+                                    "Out of Office has been disabled in Microsoft 365."),
+
+                                "Cancelled" => GetText(
+                                    "OooCancelled",
+                                    "Calendar entry saved. Outlook settings were not changed."),
+
+                                "OfficeNotToday" => GetText(
+                                    "OooOfficeNotToday",
+                                    "Calendar entry saved. Outlook was not changed " +
+                                    "because the Office entry is not for today."),
+
+                                "PeriodExpired" => GetText(
+                                    "OooPeriodExpired",
+                                    "Calendar entry saved. The Out of Office period has expired."),
+
+                                _ => null
+                            };
+
+                            if (message != null)
+                            {
+                                MessageBox.Show(
+                                    message,
+                                    "Microsoft 365 – Out of Office",
+                                    MessageBoxButton.OK,
+                                    MessageBoxImage.Information);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            MessageBox.Show(
+                                GetText(
+                                    "OooSyncError",
+                                    "The calendar entry was saved, but the " +
+                                    "Outlook update could not be confirmed.") +
+
+                                "\n\n" + ex.Message,
+
+                                "Microsoft 365 – Out of Office",
+
+                                MessageBoxButton.OK,
+
+                                MessageBoxImage.Warning);
+                        }
+                    }
                 }
-
-
-                // =========================================
-                // UPDATE EXISTING ENTRY
-                // =========================================
-
-                else
-                {
-                    existing.StatusCode =
-                        selectedStatus.Code;
-
-                    existing.Recurrence =
-                        recurrence;
-
-                    existing.Notes =
-                        notes;
-
-                    existing.ModifiedAt =
-                        DateTime.UtcNow;
-                }
-
-
-                // =========================================
-                // SAVE DATABASE CHANGES
-                // =========================================
-
-                await database.SaveChangesAsync();
-
-                await transaction.CommitAsync();
 
                 _isSaving = false;
 
@@ -481,8 +704,11 @@ namespace CompanyCalendar
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    $"{GetText("NewEntrySaveError", "Unable to save the calendar entry.")}\n\n" +
-                    ex.Message,
+                    GetText(
+                        "NewEntrySaveError",
+                        "Unable to save the calendar entry.") +
+
+                    "\n\n" + ex.Message,
 
                     LocalizationService.Get("AppName"),
 
@@ -497,7 +723,6 @@ namespace CompanyCalendar
                 SaveEntryButton.IsEnabled = true;
             }
         }
-
 
         // =====================================================
         // LOCALIZATION FALLBACK

@@ -19,103 +19,160 @@
             <RowDefinition Height="Auto"/>
 		</Grid.RowDefinitions>
 
-		<StackPanel Grid.Row="0">
+        <StackPanel Grid.Row="0">
 
-			<TextBlock Text="{DynamicResource NewTitle}"
+            <TextBlock Text="{DynamicResource NewTitle}"
                        Foreground="{DynamicResource PrimaryTextBrush}"
                        FontSize="24"
                        FontWeight="SemiBold"/>
 
-			<TextBlock Text="{DynamicResource NewSubtitle}"
+            <TextBlock Text="{DynamicResource NewSubtitle}"
                        Foreground="{DynamicResource SecondaryTextBrush}"
                        Margin="0,5,0,0"/>
 
-		</StackPanel>
+        </StackPanel>
 
-		<Border Grid.Row="2"
+        <Border Grid.Row="2"
                 Background="{DynamicResource SurfaceBrush}"
                 CornerRadius="8"
                 Padding="20">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
 
-			<StackPanel>
-
-				<TextBlock Text="{DynamicResource Employee}"
+                    <TextBlock Text="{DynamicResource Employee}"
                            Foreground="{DynamicResource PrimaryTextBrush}"
                            FontWeight="SemiBold"/>
 
-				<ComboBox x:Name="EmployeeComboBox"
+                    <ComboBox x:Name="EmployeeComboBox"
                           Height="36"
                           Margin="0,5,0,18"
                           DisplayMemberPath="DisplayName"
                           SelectedValuePath="Id"
                           IsEnabled="False"/>
 
-				<TextBlock Text="{DynamicResource Date}"
+                    <TextBlock Text="{DynamicResource Date}"
                            Foreground="{DynamicResource PrimaryTextBrush}"
                            FontWeight="SemiBold"/>
 
-				<DatePicker x:Name="EntryDatePicker"
+                    <DatePicker x:Name="EntryDatePicker"
                             Height="36"
                             Margin="0,5,0,18"/>
 
-                <TextBlock Text="{DynamicResource Status}"
+                    <TextBlock Text="{DynamicResource Status}"
                            Foreground="{DynamicResource PrimaryTextBrush}"
                            FontWeight="SemiBold"/>
 
-				<ComboBox x:Name="StatusComboBox"
+                    <ComboBox x:Name="StatusComboBox"
                           Height="36"
-                          Margin="0,5,0,18">
+                          Margin="0,5,0,18"
+                          SelectionChanged="StatusComboBox_SelectionChanged">
 
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding Code}"
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Code}"
                                            FontWeight="SemiBold"
                                            Width="75"/>
-                                <TextBlock Text="{Binding DisplayName}"/>
+                                    <TextBlock Text="{Binding DisplayName}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+
+                    </ComboBox>
+
+                    <!-- Microsoft 365 Out of Office -->
+
+                    <StackPanel x:Name="OutOfOfficeTimePanel"
+                    Visibility="Collapsed"
+                    Margin="0,0,0,18">
+
+                        <TextBlock Text="Microsoft 365 – Out of Office"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource PrimaryTextBrush}"
+                        Margin="0,0,0,10"/>
+
+                        <Grid>
+
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="15"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+
+                                <TextBlock x:Name="OooStartTimeLabel"
+                       Text="{DynamicResource OooStartTime}"
+                       Foreground="{DynamicResource PrimaryTextBrush}"/>
+
+                                <TextBox x:Name="OooStartTimeTextBox"
+                     Height="36"
+                     Margin="0,5,0,0"
+                     MaxLength="5"
+                     Text="00:00"/>
+
                             </StackPanel>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
 
-				</ComboBox>
+                            <StackPanel Grid.Column="2">
 
-                <TextBlock Text="{DynamicResource Recurrence}"
+                                <TextBlock Text="{DynamicResource OooEndTime}"
+                       Foreground="{DynamicResource PrimaryTextBrush}"/>
+
+                                <TextBox x:Name="OooEndTimeTextBox"
+                     Height="36"
+                     Margin="0,5,0,0"
+                     MaxLength="5"
+                     Text="24:00"/>
+
+                            </StackPanel>
+
+                        </Grid>
+
+                        <TextBlock Text="{DynamicResource OooNotesDescription}"
+                            Foreground="{DynamicResource SecondaryTextBrush}"
+                            TextWrapping="Wrap"
+                        FontSize="12"
+                        Margin="0,10,0,0"/>
+
+                    </StackPanel>
+
+                    <TextBlock Text="{DynamicResource Recurrence}"
                            Foreground="{DynamicResource PrimaryTextBrush}"
                            FontWeight="SemiBold"/>
 
-                <ComboBox x:Name="RecurrenceComboBox"
+                    <ComboBox x:Name="RecurrenceComboBox"
                           Height="36"
                           Margin="0,5,0,18"
                           SelectedIndex="0">
 
-					<ComboBoxItem Tag="Once"
+                        <ComboBoxItem Tag="Once"
                                   Content="{DynamicResource Once}"/>
-					<ComboBoxItem Tag="Daily"
+                        <ComboBoxItem Tag="Daily"
                                   Content="{DynamicResource Daily}"/>
-					<ComboBoxItem Tag="Weekly"
+                        <ComboBoxItem Tag="Weekly"
                                   Content="{DynamicResource Weekly}"/>
-					<ComboBoxItem Tag="Every2Weeks"
+                        <ComboBoxItem Tag="Every2Weeks"
                                   Content="{DynamicResource Every2Weeks}"/>
-					<ComboBoxItem Tag="Every3Weeks"
+                        <ComboBoxItem Tag="Every3Weeks"
                                   Content="{DynamicResource Every3Weeks}"/>
-					<ComboBoxItem Tag="Every4Weeks"
+                        <ComboBoxItem Tag="Every4Weeks"
                                   Content="{DynamicResource Every4Weeks}"/>
 
-				</ComboBox>
+                    </ComboBox>
 
-                <TextBlock Text="{DynamicResource Notes}"
+                    <TextBlock Text="{DynamicResource Notes}"
                            Foreground="{DynamicResource PrimaryTextBrush}"
                            FontWeight="SemiBold"/>
 
-				<TextBox x:Name="NotesTextBox"
+                    <TextBox x:Name="NotesTextBox"
                          Height="75"
                          Margin="0,5"
                          AcceptsReturn="True"
                          TextWrapping="Wrap"/>
 
-			</StackPanel>
-
-		</Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
 
 		<StackPanel Grid.Row="4"
                     Orientation="Horizontal"

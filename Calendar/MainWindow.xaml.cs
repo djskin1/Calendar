@@ -2428,7 +2428,7 @@ namespace CompanyCalendar
 
                 EntraGraphService entraService = new(configuration, windowHandle);
 
-                EntraUserProfile profile = await entraService.TestConnectionAsync();
+                EntraUserProfile profile = await entraService.TestConnectionAsync(rememberSignIn: true);
 
                 EntraConnectionStatusText.Text =
                     $"{LocalizationService.Get("ConnectedAs")}: " +
@@ -5231,12 +5231,12 @@ namespace CompanyCalendar
         }
 
         private CalendarDayCellViewModel CreateCalendarCell(
-    int userId,
-    DateTime date,
-    Dictionary<(int UserId, DateTime Date), CalendarEntry>
-        entries,
-    Dictionary<string, CalendarStatus> statuses,
-    Dictionary<DateTime, PublicHoliday> publicHolidays)
+            int userId,
+            DateTime date,
+            Dictionary<(int UserId, DateTime Date), CalendarEntry>
+                entries,
+            Dictionary<string, CalendarStatus> statuses,
+            Dictionary<DateTime, PublicHoliday> publicHolidays)
         {
             CalendarDayCellViewModel cell =
                 new()
@@ -5302,14 +5302,24 @@ namespace CompanyCalendar
             cell.CalendarEntryId =
                 entry.Id;
 
-            cell.Text =
-                entry.StatusCode;
+            cell.Text = entry.StatusCode;
 
-            cell.ToolTip =
-                string.IsNullOrWhiteSpace(entry.Notes)
-                    ? entry.StatusCode
-                    : $"{entry.StatusCode}\n{entry.Notes}";
+            cell.Notes =
+                _isAuthenticated
+                    ? entry.Notes
+                    : null;
 
+            if (!string.IsNullOrWhiteSpace(cell.Notes))
+            {
+                cell.Text += " •";
+
+                cell.ToolTip =
+                    $"{entry.StatusCode}\n{cell.Notes}";
+            }
+            else
+            {
+                cell.ToolTip = entry.StatusCode;
+            }
 
             ApplyCalendarStatusToCell(
                 cell,
@@ -5383,6 +5393,41 @@ namespace CompanyCalendar
             }
         }
 
+        private void CalendarNoteCell_Click(
+    object sender,
+    MouseButtonEventArgs e)
+        {
+            if (!_isAuthenticated)
+            {
+                return;
+            }
+
+            if (sender is not Border border ||
+                border.Tag is not CalendarDayCellViewModel cell ||
+                string.IsNullOrWhiteSpace(cell.Notes))
+            {
+                return;
+            }
+
+            string employeeName =
+                border.DataContext is CalendarEmployeeRowViewModel employee
+                    ? employee.DisplayName
+                    : "";
+
+            e.Handled = true;
+
+            MessageBox.Show(
+                $"{employeeName}\n" +
+                $"{cell.Date:dd MMMM yyyy}\n\n" +
+                cell.Notes,
+
+                LocalizationService.Get("Notes"),
+
+                MessageBoxButton.OK,
+
+                MessageBoxImage.Information);
+        }
+
         private DataGridTemplateColumn CreateCalendarDateColumn(
     DateTime date,
     int dayIndex)
@@ -5419,6 +5464,14 @@ namespace CompanyCalendar
             FrameworkElementFactory text =
                 new(typeof(TextBlock));
 
+            border.SetBinding(
+                FrameworkElement.TagProperty,
+                new Binding($"Days[{dayIndex}]"));
+
+            border.AddHandler(
+                UIElement.PreviewMouseLeftButtonDownEvent,
+                new MouseButtonEventHandler(CalendarNoteCell_Click),
+                true);
 
             text.SetBinding(
                 TextBlock.TextProperty,

@@ -542,5 +542,11 @@
     <sys:String x:Key="RevokeAccess">Revogar acesso</sys:String>
     <sys:String x:Key="EmployeeSignInRequired">Inicie sessão com a sua conta de colaborador.</sys:String>
     <sys:String x:Key="CalendarEntryAccessDenied">Não tem permissão para editar este calendário.</sys:String>
+
+    <sys:String x:Key="OooStartTime">Hora de início</sys:String>
+    <sys:String x:Key="OooEndTime">Hora de fim</sys:String>
+    <sys:String x:Key="OooDepartureTime">Hora de saída</sys:String>
+    <sys:String x:Key="OooNotesDescription">As notas serão utilizadas como respostas automáticas internas no Microsoft 365.</sys:String>
 </ResourceDictionary>
+
 

@@ -1001,5 +1001,11 @@
     <sys:String x:Key="RevokeAccess">Revoke access</sys:String>
     <sys:String x:Key="EmployeeSignInRequired">Sign in with your employee account first.</sys:String>
     <sys:String x:Key="CalendarEntryAccessDenied">You do not have permission to edit this calendar.</sys:String>
+
+    <sys:String x:Key="OooStartTime">Start time</sys:String>
+    <sys:String x:Key="OooEndTime">End time</sys:String>
+    <sys:String x:Key="OooDepartureTime">Departure time</sys:String>
+    <sys:String x:Key="OooNotesDescription">Notes will be used as internal automatic replies in Microsoft 365.</sys:String>
 </ResourceDictionary>
+
 

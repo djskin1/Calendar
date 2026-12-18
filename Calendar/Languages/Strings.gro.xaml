@@ -543,5 +543,11 @@
     <sys:String x:Key="RevokeAccess">Tougang intrekken</sys:String>
     <sys:String x:Key="EmployeeSignInRequired">Meld die eerst aan mit dien medewerkersaccount.</sys:String>
     <sys:String x:Key="CalendarEntryAccessDenied">Doe hest gain toestemming om dizze kalender te bewarken.</sys:String>
+
+    <sys:String x:Key="OooStartTime">Begintied</sys:String>
+    <sys:String x:Key="OooEndTime">Eindtied</sys:String>
+    <sys:String x:Key="OooDepartureTime">Vertrektied</sys:String>
+    <sys:String x:Key="OooNotesDescription">Opmarkens worden as interne automatische antwoorden broekt in Microsoft 365.</sys:String>
 </ResourceDictionary>
+
 

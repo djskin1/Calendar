@@ -538,5 +538,11 @@
     <sys:String x:Key="RevokeAccess">撤銷存取權限</sys:String>
     <sys:String x:Key="EmployeeSignInRequired">請先使用員工帳戶登入。</sys:String>
     <sys:String x:Key="CalendarEntryAccessDenied">您沒有編輯此行事曆的權限。</sys:String>
+
+    <sys:String x:Key="OooStartTime">開始時間</sys:String>
+    <sys:String x:Key="OooEndTime">結束時間</sys:String>
+    <sys:String x:Key="OooDepartureTime">離開時間</sys:String>
+    <sys:String x:Key="OooNotesDescription">備註將用作 Microsoft 365 內部自動回覆。</sys:String>
 </ResourceDictionary>
+
 

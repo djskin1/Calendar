@@ -538,5 +538,11 @@
     <sys:String x:Key="RevokeAccess">Zugriff widerrufen</sys:String>
     <sys:String x:Key="EmployeeSignInRequired">Melden Sie sich zuerst mit Ihrem Mitarbeiterkonto an.</sys:String>
     <sys:String x:Key="CalendarEntryAccessDenied">Sie sind nicht berechtigt, diesen Kalender zu bearbeiten.</sys:String>
+
+    <sys:String x:Key="OooStartTime">Startzeit</sys:String>
+    <sys:String x:Key="OooEndTime">Endzeit</sys:String>
+    <sys:String x:Key="OooDepartureTime">Abfahrtszeit</sys:String>
+    <sys:String x:Key="OooNotesDescription">Notizen werden als interne automatische Antworten in Microsoft 365 verwendet.</sys:String>
 </ResourceDictionary>
+
 

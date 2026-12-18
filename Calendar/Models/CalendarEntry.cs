@@ -14,6 +14,10 @@ public class CalendarEntry
 
     public string Recurrence { get; set; } = "Once";
 
+    public DateTime? OutOfOfficeStartUtc { get; set; }
+
+    public DateTime? OutOfOfficeEndUtc { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime? ModifiedAt { get; set; }

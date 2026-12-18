@@ -14,6 +14,7 @@ namespace Calendar.Services
         private static string? _configuredTenantId;
 
         private static IntPtr _parentWindowHandle;
+        private static IAccount? _signedInAccount;
 
 
         // =====================================================
@@ -35,17 +36,51 @@ namespace Calendar.Services
             "Group.Read.All"
         };
 
+        // =====================================================
+        // OUT OF OFFICE AUTHENTICATION
+        // =====================================================
+
+        public static async Task<string> GetOutOfOfficeAccessTokenAsync(
+            IntPtr parentWindowHandle)
+        {
+            return await AcquireAccessTokenAsync(
+                parentWindowHandle,
+                new[]
+                {
+            "User.Read",
+            "MailboxSettings.ReadWrite"
+                });
+        }
 
         // =====================================================
         // USER SIGN-IN
         // =====================================================
 
         public static async Task<string> GetSignInAccessTokenAsync(
+            IntPtr parentWindowHandle,
+        bool rememberSignIn = false)
+        {
+            return await AcquireAccessTokenAsync(
+                parentWindowHandle,
+
+                rememberSignIn
+                    ? new[] { "User.Read", "MailboxSettings.ReadWrite" }
+                    : SignInScopes,
+
+                rememberSignIn: rememberSignIn);
+        }
+
+        public static async Task<string> GetOutOfOfficeAccessTokenAsync(
             IntPtr parentWindowHandle)
         {
             return await AcquireAccessTokenAsync(
                 parentWindowHandle,
-                SignInScopes);
+                new[]
+                {
+            "User.Read",
+            "MailboxSettings.ReadWrite"
+                },
+                useSignedInAccount: true);
         }
 
 
@@ -81,7 +116,9 @@ namespace Calendar.Services
 
         private static async Task<string> AcquireAccessTokenAsync(
             IntPtr parentWindowHandle,
-            string[] scopes)
+            string[] scopes,
+            bool rememberSignIn = false,
+            bool useSignedInAccount = false)
         {
             using CentralCalendarDbContext database = new();
 
@@ -111,23 +148,75 @@ namespace Calendar.Services
                 clientId.ToString(),
                 tenantId.ToString());
 
-            // Explicit account selection prevents accidentally
-            // using a previously cached administrator account.
+            IPublicClientApplication application = _application!;
 
-            AuthenticationResult result =
-                await _application!
+            AuthenticationResult result;
+
+            if (useSignedInAccount)
+            {
+                IAccount account = _signedInAccount
+                    ?? throw new UnauthorizedAccessException(
+                        "Sign in to Central Calendar again.");
+
+                try
+                {
+                    // Reuse the authenticated Microsoft account.
+
+                    result = await application
+                        .AcquireTokenSilent(scopes, account)
+                        .ExecuteAsync();
+                }
+                catch (MsalUiRequiredException ex)
+                {
+                    // Only authenticate again when Microsoft requires it.
+
+                    var request = application
+                        .AcquireTokenInteractive(scopes)
+                        .WithAccount(account)
+                        .WithParentActivityOrWindow(parentWindowHandle);
+
+                    if (!string.IsNullOrWhiteSpace(ex.Claims))
+                    {
+                        request = request.WithClaims(ex.Claims);
+                    }
+
+                    result = await request.ExecuteAsync();
+                }
+
+                if (!string.Equals(
+                        result.Account?.HomeAccountId.Identifier,
+                        account.HomeAccountId.Identifier,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new UnauthorizedAccessException(
+                        "The Microsoft account does not match " +
+                        "the signed-in Central Calendar account.");
+                }
+            }
+            else
+            {
+                // Initial login or administrator connection test.
+
+                result = await application
                     .AcquireTokenInteractive(scopes)
                     .WithParentActivityOrWindow(parentWindowHandle)
                     .WithPrompt(Prompt.SelectAccount)
                     .ExecuteAsync();
+            }
 
-            // Only accept authentication from the configured tenant.
-
-            if (!Guid.TryParse(result.TenantId, out Guid authenticatedTenant) ||
+            if (!Guid.TryParse(
+                    result.TenantId,
+                    out Guid authenticatedTenant) ||
                 authenticatedTenant != tenantId)
             {
                 throw new UnauthorizedAccessException(
-                    "The authenticated account belongs to a different tenant.");
+                    "The authenticated account belongs " +
+                    "to a different tenant.");
+            }
+
+            if (rememberSignIn)
+            {
+                _signedInAccount = result.Account;
             }
 
             return result.AccessToken;
@@ -181,6 +270,8 @@ namespace Calendar.Services
                 {
                     Title = "Central Calendar"
                 };
+
+            _signedInAccount = null;
 
             _application =
                 PublicClientApplicationBuilder

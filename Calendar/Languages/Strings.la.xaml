@@ -538,5 +538,11 @@
     <sys:String x:Key="RevokeAccess">Accessum revoca</sys:String>
     <sys:String x:Key="EmployeeSignInRequired">Primum ratione operarii intra.</sys:String>
     <sys:String x:Key="CalendarEntryAccessDenied">Non licet tibi hoc calendarium mutare.</sys:String>
+
+    <sys:String x:Key="OooStartTime">Hora initii</sys:String>
+    <sys:String x:Key="OooEndTime">Hora finis</sys:String>
+    <sys:String x:Key="OooDepartureTime">Hora discessus</sys:String>
+    <sys:String x:Key="OooNotesDescription">Notae ad responsa automatica interna in Microsoft 365 adhibentur.</sys:String>
 </ResourceDictionary>
+
 

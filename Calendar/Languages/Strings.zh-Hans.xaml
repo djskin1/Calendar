@@ -539,5 +539,11 @@
     <sys:String x:Key="RevokeAccess">撤销访问权限</sys:String>
     <sys:String x:Key="EmployeeSignInRequired">请先使用员工账户登录。</sys:String>
     <sys:String x:Key="CalendarEntryAccessDenied">您无权编辑此日历。</sys:String>
+
+    <sys:String x:Key="OooStartTime">开始时间</sys:String>
+    <sys:String x:Key="OooEndTime">结束时间</sys:String>
+    <sys:String x:Key="OooDepartureTime">离开时间</sys:String>
+    <sys:String x:Key="OooNotesDescription">备注将用作 Microsoft 365 内部自动回复。</sys:String>
 </ResourceDictionary>
+
 
