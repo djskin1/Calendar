@@ -543,6 +543,22 @@
     <sys:String x:Key="OooEndTime">Hora finis</sys:String>
     <sys:String x:Key="OooDepartureTime">Hora discessus</sys:String>
     <sys:String x:Key="OooNotesDescription">Notae ad responsa automatica interna in Microsoft 365 adhibentur.</sys:String>
+
+    <sys:String x:Key="OooSyncTitle">Synchronizatio absentiae</sys:String>
+    <sys:String x:Key="OooAutoEnabled">Synchronizare automatice</sys:String>
+    <sys:String x:Key="OooImportNotes">Nuntios absentiae importare</sys:String>
+    <sys:String x:Key="OooIntervalMinutes">Intervallum synchronizationis (minuta)</sys:String>
+    <sys:String x:Key="OooSyncNow">Synchronizare nunc</sys:String>
+    <sys:String x:Key="OooLastAttempt">Ultimus conatus</sys:String>
+    <sys:String x:Key="OooLastSuccess">Ultima synchronizatio prospere perfecta</sys:String>
+    <sys:String x:Key="OooSyncStatus">Status synchronizationis</sys:String>
+    <sys:String x:Key="OooSyncOff">Synchronizatio inhabilitata</sys:String>
+    <sys:String x:Key="OooSyncQueued">Synchronizatio postulata</sys:String>
+    <sys:String x:Key="OooSyncOk">Prospere perfecta</sys:String>
+    <sys:String x:Key="OooSyncIncomplete">Imperfecta - acta inspice</sys:String>
+    <sys:String x:Key="OooSyncFailed">Synchronizatio defecit</sys:String>
+    <sys:String x:Key="OooSyncUnfinished">In progressu vel interrupta</sys:String>
 </ResourceDictionary>
+
 
 

@@ -15,6 +15,22 @@ namespace Calendar.Models
 
         public DateTime? LastGroupSyncAt { get; set; }
 
+        // Out of Office synchronization
+
+        public bool OooSyncEnabled { get; set; }
+
+        public int OooSyncIntervalMinutes { get; set; } = 5;
+
+        public bool OooImportNotes { get; set; }
+
+        public DateTime? OooSyncRequestedUtc { get; set; }
+
+        public DateTime? LastOooAttemptUtc { get; set; }
+
+        public DateTime? LastOooSuccessUtc { get; set; }
+
+        public int? LastOooResult { get; set; }
+
         public DateTime ModifiedAt { get; set; } = DateTime.UtcNow;
     }
 }

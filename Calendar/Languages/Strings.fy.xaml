@@ -555,7 +555,23 @@
     <sys:String x:Key="OooEndTime">Eintiid</sys:String>
     <sys:String x:Key="OooDepartureTime">Fertrektiid</sys:String>
     <sys:String x:Key="OooNotesDescription">Opmerkingen wurde brûkt as ynterne automatyske antwurden yn Microsoft 365.</sys:String>
+
+    <sys:String x:Key="OooSyncTitle">Ôfwêzigens syngronisearje</sys:String>
+    <sys:String x:Key="OooAutoEnabled">Automatyske syngronisaasje ynskeakelje</sys:String>
+    <sys:String x:Key="OooImportNotes">Ôfwêzigensberjochten ymportearje</sys:String>
+    <sys:String x:Key="OooIntervalMinutes">Syngronisaasje-ynterfal (minuten)</sys:String>
+    <sys:String x:Key="OooSyncNow">No syngronisearje</sys:String>
+    <sys:String x:Key="OooLastAttempt">Lêste besykjen</sys:String>
+    <sys:String x:Key="OooLastSuccess">Lêste folslein slagge syngronisaasje</sys:String>
+    <sys:String x:Key="OooSyncStatus">Syngronisaasjestatus</sys:String>
+    <sys:String x:Key="OooSyncOff">Syngronisaasje útskeakele</sys:String>
+    <sys:String x:Key="OooSyncQueued">Syngronisaasje oanfrege</sys:String>
+    <sys:String x:Key="OooSyncOk">Mei sukses foltôge</sys:String>
+    <sys:String x:Key="OooSyncIncomplete">Net folslein - kontrolearje it logboek</sys:String>
+    <sys:String x:Key="OooSyncFailed">Syngronisaasje mislearre</sys:String>
+    <sys:String x:Key="OooSyncUnfinished">Dwaande of ûnderbrutsen</sys:String>
 </ResourceDictionary>
+
 
 
 

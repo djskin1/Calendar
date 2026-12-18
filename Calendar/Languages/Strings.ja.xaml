@@ -543,6 +543,22 @@
     <sys:String x:Key="OooEndTime">終了時刻</sys:String>
     <sys:String x:Key="OooDepartureTime">退出時刻</sys:String>
     <sys:String x:Key="OooNotesDescription">メモは Microsoft 365 の内部自動応答として使用されます。</sys:String>
+
+    <sys:String x:Key="OooSyncTitle">不在同期</sys:String>
+    <sys:String x:Key="OooAutoEnabled">自動同期を有効にする</sys:String>
+    <sys:String x:Key="OooImportNotes">不在メッセージをインポート</sys:String>
+    <sys:String x:Key="OooIntervalMinutes">同期間隔（分）</sys:String>
+    <sys:String x:Key="OooSyncNow">今すぐ同期</sys:String>
+    <sys:String x:Key="OooLastAttempt">前回の試行</sys:String>
+    <sys:String x:Key="OooLastSuccess">前回の完全に成功した同期</sys:String>
+    <sys:String x:Key="OooSyncStatus">同期状態</sys:String>
+    <sys:String x:Key="OooSyncOff">同期無効</sys:String>
+    <sys:String x:Key="OooSyncQueued">同期を要求しました</sys:String>
+    <sys:String x:Key="OooSyncOk">正常に完了</sys:String>
+    <sys:String x:Key="OooSyncIncomplete">未完了 - ログを確認</sys:String>
+    <sys:String x:Key="OooSyncFailed">同期失敗</sys:String>
+    <sys:String x:Key="OooSyncUnfinished">実行中または中断</sys:String>
 </ResourceDictionary>
+
 
 

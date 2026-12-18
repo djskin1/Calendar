@@ -542,6 +542,22 @@
     <sys:String x:Key="OooEndTime">وقت الانتهاء</sys:String>
     <sys:String x:Key="OooDepartureTime">وقت المغادرة</sys:String>
     <sys:String x:Key="OooNotesDescription">سيتم استخدام الملاحظات كردود تلقائية داخلية في Microsoft 365.</sys:String>
+
+    <sys:String x:Key="OooSyncTitle">مزامنة خارج المكتب</sys:String>
+    <sys:String x:Key="OooAutoEnabled">تمكين المزامنة التلقائية</sys:String>
+    <sys:String x:Key="OooImportNotes">استيراد رسائل خارج المكتب</sys:String>
+    <sys:String x:Key="OooIntervalMinutes">الفاصل الزمني للمزامنة (دقائق)</sys:String>
+    <sys:String x:Key="OooSyncNow">المزامنة الآن</sys:String>
+    <sys:String x:Key="OooLastAttempt">آخر محاولة</sys:String>
+    <sys:String x:Key="OooLastSuccess">آخر مزامنة ناجحة بالكامل</sys:String>
+    <sys:String x:Key="OooSyncStatus">حالة المزامنة</sys:String>
+    <sys:String x:Key="OooSyncOff">المزامنة معطلة</sys:String>
+    <sys:String x:Key="OooSyncQueued">تم طلب المزامنة</sys:String>
+    <sys:String x:Key="OooSyncOk">اكتملت بنجاح</sys:String>
+    <sys:String x:Key="OooSyncIncomplete">غير مكتملة - تحقق من السجل</sys:String>
+    <sys:String x:Key="OooSyncFailed">فشلت المزامنة</sys:String>
+    <sys:String x:Key="OooSyncUnfinished">قيد التشغيل أو متوقفة</sys:String>
 </ResourceDictionary>
+
 
 

@@ -547,6 +547,22 @@
     <sys:String x:Key="OooEndTime">Hora de fim</sys:String>
     <sys:String x:Key="OooDepartureTime">Hora de saída</sys:String>
     <sys:String x:Key="OooNotesDescription">As notas serão utilizadas como respostas automáticas internas no Microsoft 365.</sys:String>
+
+    <sys:String x:Key="OooSyncTitle">Sincronização de ausência</sys:String>
+    <sys:String x:Key="OooAutoEnabled">Ativar sincronização automática</sys:String>
+    <sys:String x:Key="OooImportNotes">Importar mensagens de ausência</sys:String>
+    <sys:String x:Key="OooIntervalMinutes">Intervalo de sincronização (minutos)</sys:String>
+    <sys:String x:Key="OooSyncNow">Sincronizar agora</sys:String>
+    <sys:String x:Key="OooLastAttempt">Última tentativa</sys:String>
+    <sys:String x:Key="OooLastSuccess">Última sincronização totalmente bem-sucedida</sys:String>
+    <sys:String x:Key="OooSyncStatus">Estado da sincronização</sys:String>
+    <sys:String x:Key="OooSyncOff">Sincronização desativada</sys:String>
+    <sys:String x:Key="OooSyncQueued">Sincronização solicitada</sys:String>
+    <sys:String x:Key="OooSyncOk">Concluída com sucesso</sys:String>
+    <sys:String x:Key="OooSyncIncomplete">Incompleta - consultar o registo</sys:String>
+    <sys:String x:Key="OooSyncFailed">Falha de sincronização</sys:String>
+    <sys:String x:Key="OooSyncUnfinished">Em curso ou interrompida</sys:String>
 </ResourceDictionary>
+
 
 

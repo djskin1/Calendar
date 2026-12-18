@@ -543,6 +543,22 @@
     <sys:String x:Key="OooEndTime">Heure de fin</sys:String>
     <sys:String x:Key="OooDepartureTime">Heure de départ</sys:String>
     <sys:String x:Key="OooNotesDescription">Les notes seront utilisées comme réponses automatiques internes dans Microsoft 365.</sys:String>
+
+    <sys:String x:Key="OooSyncTitle">Synchronisation des absences</sys:String>
+    <sys:String x:Key="OooAutoEnabled">Activer la synchronisation automatique</sys:String>
+    <sys:String x:Key="OooImportNotes">Importer les messages d’absence</sys:String>
+    <sys:String x:Key="OooIntervalMinutes">Intervalle de synchronisation (minutes)</sys:String>
+    <sys:String x:Key="OooSyncNow">Synchroniser maintenant</sys:String>
+    <sys:String x:Key="OooLastAttempt">Dernière tentative</sys:String>
+    <sys:String x:Key="OooLastSuccess">Dernière synchronisation entièrement réussie</sys:String>
+    <sys:String x:Key="OooSyncStatus">État de synchronisation</sys:String>
+    <sys:String x:Key="OooSyncOff">Synchronisation désactivée</sys:String>
+    <sys:String x:Key="OooSyncQueued">Synchronisation demandée</sys:String>
+    <sys:String x:Key="OooSyncOk">Terminée avec succès</sys:String>
+    <sys:String x:Key="OooSyncIncomplete">Incomplète - consulter le journal</sys:String>
+    <sys:String x:Key="OooSyncFailed">Échec de synchronisation</sys:String>
+    <sys:String x:Key="OooSyncUnfinished">En cours ou interrompue</sys:String>
 </ResourceDictionary>
+
 
 

@@ -543,6 +543,22 @@
     <sys:String x:Key="OooEndTime">結束時間</sys:String>
     <sys:String x:Key="OooDepartureTime">離開時間</sys:String>
     <sys:String x:Key="OooNotesDescription">備註將用作 Microsoft 365 內部自動回覆。</sys:String>
+
+    <sys:String x:Key="OooSyncTitle">外出狀態同步</sys:String>
+    <sys:String x:Key="OooAutoEnabled">啟用自動同步</sys:String>
+    <sys:String x:Key="OooImportNotes">匯入外出訊息</sys:String>
+    <sys:String x:Key="OooIntervalMinutes">同步間隔（分鐘）</sys:String>
+    <sys:String x:Key="OooSyncNow">立即同步</sys:String>
+    <sys:String x:Key="OooLastAttempt">上次嘗試</sys:String>
+    <sys:String x:Key="OooLastSuccess">上次完全成功的同步</sys:String>
+    <sys:String x:Key="OooSyncStatus">同步狀態</sys:String>
+    <sys:String x:Key="OooSyncOff">同步已停用</sys:String>
+    <sys:String x:Key="OooSyncQueued">已要求同步</sys:String>
+    <sys:String x:Key="OooSyncOk">成功完成</sys:String>
+    <sys:String x:Key="OooSyncIncomplete">未完成 - 請檢查記錄</sys:String>
+    <sys:String x:Key="OooSyncFailed">同步失敗</sys:String>
+    <sys:String x:Key="OooSyncUnfinished">執行中或已中斷</sys:String>
 </ResourceDictionary>
+
 
 

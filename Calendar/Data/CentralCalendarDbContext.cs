@@ -616,6 +616,10 @@ namespace Calendar.Data
                 .WithMany()
                 .HasForeignKey(item => item.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<EntraConfiguration>()
+                .Property(item => item.OooSyncIntervalMinutes)
+                .HasDefaultValue(5);
         }
     }
 }

@@ -423,7 +423,30 @@ namespace Calendar.Migrations
                     b.Property<DateTime?>("LastGroupSyncAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("LastOooAttemptUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("LastOooResult")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LastOooSuccessUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("OooImportNotes")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("OooSyncEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("OooSyncIntervalMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(5);
+
+                    b.Property<DateTime?>("OooSyncRequestedUtc")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("TenantId")
@@ -441,6 +464,9 @@ namespace Calendar.Migrations
                             ClientId = "",
                             IsEnabled = false,
                             ModifiedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            OooImportNotes = false,
+                            OooSyncEnabled = false,
+                            OooSyncIntervalMinutes = 5,
                             TenantId = ""
                         });
                 });

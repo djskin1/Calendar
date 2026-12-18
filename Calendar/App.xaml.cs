@@ -15,24 +15,21 @@ namespace Calendar
             // NORMAL APPLICATION START
             // =============================================
 
-            if (!e.Args.Contains(
-                "--sync-ooo",
-                StringComparer.OrdinalIgnoreCase))
-            {
-                MainWindow =
-                    new CompanyCalendar.MainWindow();
+            bool automaticSync = e.Args.Contains(
+                "--sync-ooo-auto",
+                StringComparer.OrdinalIgnoreCase);
 
-                MainWindow.Show();
-
-                return;
-            }
+            if (!automaticSync &&
+                !e.Args.Contains(
+                    "--sync-ooo",
+                    StringComparer.OrdinalIgnoreCase))
 
 
-            // =============================================
-            // BACKGROUND OOO SYNCHRONIZATION
-            // =============================================
+                // =============================================
+                // BACKGROUND OOO SYNCHRONIZATION
+                // =============================================
 
-            ShutdownMode =
+                ShutdownMode =
                 ShutdownMode.OnExplicitShutdown;
 
             try
@@ -42,8 +39,10 @@ namespace Calendar
                         e.Args,
                         argument => string.Equals(
                             argument,
-                            "--sync-ooo",
-                            StringComparison.OrdinalIgnoreCase));
+                            automaticSync
+                            ? "--sync-ooo-auto"
+                            : "--sync-ooo",
+                        StringComparison.OrdinalIgnoreCase));
 
                 if (argumentIndex + 1 >= e.Args.Length)
                 {
@@ -59,13 +58,25 @@ namespace Calendar
                         "--share-notes",
                         StringComparer.OrdinalIgnoreCase);
 
-                WriteSyncLog("Starting synchronization.");
+                int result;
 
-                int result =
-                    await OutOfOfficeSyncService.SyncAllAsync(
-                        thumbprint,
-                        shareNotes,
-                        WriteSyncLog);
+                if (automaticSync)
+                {
+                    result =
+                        await OutOfOfficeSyncService.RunScheduledAsync(
+                            thumbprint,
+                            WriteSyncLog);
+                }
+                else
+                {
+                    WriteSyncLog("Starting synchronization.");
+
+                    result =
+                        await OutOfOfficeSyncService.SyncAllAsync(
+                            thumbprint,
+                            shareNotes,
+                            WriteSyncLog);
+                }
 
                 Shutdown(result);
             }

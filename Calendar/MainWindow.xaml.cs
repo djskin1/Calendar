@@ -2293,6 +2293,7 @@ namespace CompanyCalendar
             try
             {
                 await LoadEntraConfigurationAsync();
+                await LoadOooConfigurationAsync();
                 AdminPage.Visibility = Visibility.Collapsed;
                 AdminEntraIdPage.Visibility = Visibility.Visible;
             }
@@ -2342,6 +2343,250 @@ namespace CompanyCalendar
                         .ToString("g", CultureInfo.CurrentCulture)
 
                       : LocalizationService.Get("NeverSynchronized");
+        }
+
+        // =====================================================
+        // LOAD OUT OF OFFICE CONFIGURATION
+        // =====================================================
+
+        private async Task LoadOooConfigurationAsync(
+            bool loadSettings = true)
+        {
+            using CentralCalendarDbContext database = new();
+
+            EntraConfiguration? configuration =
+                await database.entraConfigurations
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(item => item.Id == 1);
+
+            if (loadSettings)
+            {
+                OooSyncEnabledCheckBox.IsChecked =
+                    configuration?.OooSyncEnabled ?? false;
+
+                OooImportNotesCheckBox.IsChecked =
+                    configuration?.OooImportNotes ?? false;
+
+                OooIntervalComboBox.SelectedValue =
+                    (configuration?.OooSyncIntervalMinutes ?? 5)
+                        .ToString(CultureInfo.InvariantCulture);
+            }
+
+            OooLastAttemptText.Text =
+                $"{LocalizationService.Get("OooLastAttempt")}: " +
+                FormatOooDate(configuration?.LastOooAttemptUtc);
+
+            OooLastSuccessText.Text =
+                $"{LocalizationService.Get("OooLastSuccess")}: " +
+                FormatOooDate(configuration?.LastOooSuccessUtc);
+
+            string statusKey;
+
+            if (configuration == null ||
+                !configuration.IsEnabled ||
+                !configuration.OooSyncEnabled)
+            {
+                statusKey = "OooSyncOff";
+            }
+            else if (
+                configuration.OooSyncRequestedUtc.HasValue &&
+                (
+                    !configuration.LastOooAttemptUtc.HasValue ||
+
+                    configuration.OooSyncRequestedUtc.Value >
+                    configuration.LastOooAttemptUtc.Value
+                ))
+            {
+                statusKey = "OooSyncQueued";
+            }
+            else if (!configuration.LastOooAttemptUtc.HasValue)
+            {
+                statusKey = "NeverSynchronized";
+            }
+            else
+            {
+                statusKey = configuration.LastOooResult switch
+                {
+                    0 => "OooSyncOk",
+
+                    2 => "OooSyncIncomplete",
+
+                    1 => "OooSyncFailed",
+
+                    _ => "OooSyncUnfinished"
+                };
+            }
+
+            OooStatusText.Text =
+                $"{LocalizationService.Get("OooSyncStatus")}: " +
+                LocalizationService.Get(statusKey);
+        }
+
+
+        // =====================================================
+        // FORMAT SYNCHRONIZATION DATE
+        // =====================================================
+
+        private static string FormatOooDate(DateTime? value)
+        {
+            if (!value.HasValue)
+            {
+                return LocalizationService.Get(
+                    "NeverSynchronized");
+            }
+
+            return DateTime.SpecifyKind(
+                    value.Value,
+                    DateTimeKind.Utc)
+                .ToLocalTime()
+                .ToString("g", CultureInfo.CurrentCulture);
+        }
+
+
+        // =====================================================
+        // SAVE OUT OF OFFICE SETTINGS
+        // =====================================================
+
+        private async void SaveOooSettingsButton_Click(
+            object sender,
+            RoutedEventArgs e)
+        {
+            await RunOooAdminActionAsync(async () =>
+            {
+                using CentralCalendarDbContext database = new();
+
+                EntraConfiguration? configuration =
+                    await database.entraConfigurations
+                        .SingleOrDefaultAsync(item => item.Id == 1);
+
+                if (configuration == null)
+                {
+                    throw new InvalidOperationException(
+                        LocalizationService.Get("EntraNotConfigured"));
+                }
+
+                bool enabled =
+                    OooSyncEnabledCheckBox.IsChecked == true;
+
+                if (enabled && !configuration.IsEnabled)
+                {
+                    throw new InvalidOperationException(
+                        LocalizationService.Get("EntraNotEnabled"));
+                }
+
+                configuration.OooSyncEnabled = enabled;
+
+                configuration.OooImportNotes =
+                    OooImportNotesCheckBox.IsChecked == true;
+
+                configuration.OooSyncIntervalMinutes =
+                    int.TryParse(
+                        OooIntervalComboBox.SelectedValue?.ToString(),
+                        out int interval)
+
+                    ? Math.Clamp(interval, 1, 15)
+
+                    : 5;
+
+                configuration.OooSyncRequestedUtc =
+                    enabled ? DateTime.UtcNow : null;
+
+                configuration.ModifiedAt =
+                    DateTime.UtcNow;
+
+                await database.SaveChangesAsync();
+
+                await LoadOooConfigurationAsync();
+            });
+        }
+
+
+        // =====================================================
+        // REQUEST IMMEDIATE SYNCHRONIZATION
+        // =====================================================
+
+        private async void SyncOooNowButton_Click(
+            object sender,
+            RoutedEventArgs e)
+        {
+            await RunOooAdminActionAsync(async () =>
+            {
+                using CentralCalendarDbContext database = new();
+
+                EntraConfiguration? configuration =
+                    await database.entraConfigurations
+                        .SingleOrDefaultAsync(item => item.Id == 1);
+
+                if (configuration == null ||
+                    !configuration.IsEnabled ||
+                    !configuration.OooSyncEnabled)
+                {
+                    throw new InvalidOperationException(
+                        LocalizationService.Get("OooSyncOff"));
+                }
+
+                configuration.OooSyncRequestedUtc =
+                    DateTime.UtcNow;
+
+                await database.SaveChangesAsync();
+
+                await LoadOooConfigurationAsync(
+                    loadSettings: false);
+            });
+        }
+
+
+        // =====================================================
+        // REFRESH SYNCHRONIZATION STATUS
+        // =====================================================
+
+        private async void RefreshOooStatusButton_Click(
+            object sender,
+            RoutedEventArgs e)
+        {
+            await RunOooAdminActionAsync(async () =>
+            {
+                await LoadOooConfigurationAsync(
+                    loadSettings: false);
+            });
+        }
+
+
+        // =====================================================
+        // ADMIN ACTION AND ERROR HANDLING
+        // =====================================================
+
+        private async Task RunOooAdminActionAsync(
+            Func<Task> action)
+        {
+            if (!HasAdminAccess ||
+                !OooAdminPanel.IsEnabled)
+            {
+                return;
+            }
+
+            try
+            {
+                OooAdminPanel.IsEnabled = false;
+
+                Mouse.OverrideCursor = Cursors.Wait;
+
+                await action();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+
+                OooAdminPanel.IsEnabled = true;
+            }
         }
 
         private async void SaveEntraConfigurationButton_Click(object sender, RoutedEventArgs e)
@@ -4630,6 +4875,85 @@ namespace CompanyCalendar
                                         entry.CreatedAt)
                                 .First());
 
+            // =====================================================
+            // MICROSOFT 365 OUT OF OFFICE IMPORT
+            // =====================================================
+
+            DateTime minimumSyncTime =
+                DateTime.UtcNow.AddMinutes(-20);
+
+            List<OutOfOfficeSnapshot> outlookAbsences =
+                await database.OutOfOfficeSnapshots
+                    .AsNoTracking()
+                    .Where(item =>
+                        item.LastCheckedUtc >= minimumSyncTime)
+                    .ToListAsync();
+
+            foreach (OutOfOfficeSnapshot absence in outlookAbsences)
+            {
+                for (int dayIndex = 0;
+                     dayIndex < CalendarDaysToShow;
+                     dayIndex++)
+                {
+                    DateTime date =
+                        _startDate.AddDays(dayIndex).Date;
+
+                    DateTime dayStartUtc =
+                        date.ToUniversalTime();
+
+                    DateTime dayEndUtc =
+                        date.AddDays(1).ToUniversalTime();
+
+                    bool isOutOfOffice;
+
+                    if (absence.IsAlwaysEnabled)
+                    {
+                        isOutOfOffice =
+                            date == DateTime.Today;
+                    }
+                    else
+                    {
+                        isOutOfOffice =
+                            absence.StartUtc.HasValue &&
+                            absence.EndUtc.HasValue &&
+                            absence.StartUtc.Value < dayEndUtc &&
+                            absence.EndUtc.Value > dayStartUtc;
+                    }
+
+                    if (!isOutOfOffice)
+                    {
+                        continue;
+                    }
+
+                    // Preserve manual calendar entries.
+
+                    if (entryByUserAndDate.ContainsKey(
+                            (absence.UserId, date)))
+                    {
+                        continue;
+                    }
+
+                    entryByUserAndDate.Add(
+                        (absence.UserId, date),
+
+                        new CalendarEntry
+                        {
+                            UserId = absence.UserId,
+
+                            Date = date,
+
+                            StatusCode = "MV",
+
+                            Recurrence = "Once",
+
+                            Notes =
+                                string.IsNullOrWhiteSpace(absence.Notes)
+                                    ? LocalizationService.Get("StatusLeave")
+                                    : absence.Notes
+                        });
+                }
+            }
+
 
             // =====================================================
             // BUILD ROWS
@@ -5220,7 +5544,6 @@ namespace CompanyCalendar
                                 tooltip
                         };
 
-
                     panel.Children.Add(
                         eventText);
                 }
@@ -5300,7 +5623,9 @@ namespace CompanyCalendar
 
 
             cell.CalendarEntryId =
-                entry.Id;
+                entry.Id > 0
+                ? entry.Id
+                : null;
 
             cell.Text = entry.StatusCode;
 

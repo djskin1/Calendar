@@ -3681,6 +3681,97 @@
                                        Foreground="{DynamicResource SecondaryTextBrush}"/>
                         </StackPanel>
                     </Border>
+
+                    <!-- OUT OF OFFICE SYNCHRONIZATION -->
+
+                    <Border x:Name="OooAdminPanel"
+        Background="{DynamicResource SurfaceBrush}"
+        BorderBrush="{DynamicResource BorderBrush}"
+        BorderThickness="1"
+        CornerRadius="10"
+        Padding="20"
+        Margin="0,20,0,0">
+
+                        <StackPanel>
+
+                            <TextBlock Text="{DynamicResource OooSyncTitle}"
+                   FontSize="18"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource PrimaryTextBrush}"
+                   Margin="0,0,0,20"/>
+
+                            <CheckBox x:Name="OooSyncEnabledCheckBox"
+                  Content="{DynamicResource OooAutoEnabled}"
+                  Foreground="{DynamicResource PrimaryTextBrush}"
+                  Margin="0,0,0,15"/>
+
+                            <CheckBox x:Name="OooImportNotesCheckBox"
+                  Content="{DynamicResource OooImportNotes}"
+                  Foreground="{DynamicResource PrimaryTextBrush}"
+                  Margin="0,0,0,20"/>
+
+                            <TextBlock Text="{DynamicResource OooIntervalMinutes}"
+                   Foreground="{DynamicResource PrimaryTextBrush}"
+                   FontWeight="SemiBold"/>
+
+                            <ComboBox x:Name="OooIntervalComboBox"
+                  SelectedValuePath="Tag"
+                  Width="150"
+                  Height="36"
+                  HorizontalAlignment="Left"
+                  Margin="0,5,0,20">
+
+                                <ComboBoxItem Content="1" Tag="1"/>
+                                <ComboBoxItem Content="5" Tag="5"/>
+                                <ComboBoxItem Content="10" Tag="10"/>
+                                <ComboBoxItem Content="15" Tag="15"/>
+
+                            </ComboBox>
+
+                            <Separator Margin="0,0,0,20"/>
+
+                            <TextBlock x:Name="OooLastAttemptText"
+                   Foreground="{DynamicResource SecondaryTextBrush}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8"/>
+
+                            <TextBlock x:Name="OooLastSuccessText"
+                   Foreground="{DynamicResource SecondaryTextBrush}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8"/>
+
+                            <TextBlock x:Name="OooStatusText"
+                   Foreground="{DynamicResource PrimaryTextBrush}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,20"/>
+
+                            <WrapPanel>
+
+                                <Button Content="{DynamicResource Save}"
+                    Width="120"
+                    Height="40"
+                    Margin="0,0,10,10"
+                    Click="SaveOooSettingsButton_Click"/>
+
+                                <Button Content="{DynamicResource OooSyncNow}"
+                    MinWidth="150"
+                    Padding="10,0"
+                    Height="40"
+                    Margin="0,0,10,10"
+                    Click="SyncOooNowButton_Click"/>
+
+                                <Button Content="{DynamicResource Refresh}"
+                    Width="120"
+                    Height="40"
+                    Margin="0,0,10,10"
+                    Click="RefreshOooStatusButton_Click"/>
+
+                            </WrapPanel>
+
+                        </StackPanel>
+
+                    </Border>
+
                 </StackPanel>
             </ScrollViewer>
             

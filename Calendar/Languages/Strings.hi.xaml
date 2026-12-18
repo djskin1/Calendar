@@ -542,6 +542,22 @@
     <sys:String x:Key="OooEndTime">समाप्ति समय</sys:String>
     <sys:String x:Key="OooDepartureTime">प्रस्थान समय</sys:String>
     <sys:String x:Key="OooNotesDescription">नोट्स Microsoft 365 में आंतरिक स्वचालित उत्तर के रूप में उपयोग किए जाएंगे।</sys:String>
+
+    <sys:String x:Key="OooSyncTitle">अनुपस्थिति सिंक्रनाइज़ेशन</sys:String>
+    <sys:String x:Key="OooAutoEnabled">स्वचालित सिंक्रनाइज़ेशन सक्षम करें</sys:String>
+    <sys:String x:Key="OooImportNotes">अनुपस्थिति संदेश आयात करें</sys:String>
+    <sys:String x:Key="OooIntervalMinutes">सिंक्रनाइज़ेशन अंतराल (मिनट)</sys:String>
+    <sys:String x:Key="OooSyncNow">अभी सिंक करें</sys:String>
+    <sys:String x:Key="OooLastAttempt">पिछला प्रयास</sys:String>
+    <sys:String x:Key="OooLastSuccess">पिछला पूर्ण सफल सिंक्रनाइज़ेशन</sys:String>
+    <sys:String x:Key="OooSyncStatus">सिंक्रनाइज़ेशन स्थिति</sys:String>
+    <sys:String x:Key="OooSyncOff">सिंक्रनाइज़ेशन अक्षम</sys:String>
+    <sys:String x:Key="OooSyncQueued">सिंक्रनाइज़ेशन का अनुरोध किया गया</sys:String>
+    <sys:String x:Key="OooSyncOk">सफलतापूर्वक पूर्ण</sys:String>
+    <sys:String x:Key="OooSyncIncomplete">अपूर्ण - लॉग देखें</sys:String>
+    <sys:String x:Key="OooSyncFailed">सिंक्रनाइज़ेशन विफल</sys:String>
+    <sys:String x:Key="OooSyncUnfinished">जारी या बाधित</sys:String>
 </ResourceDictionary>
+
 
 

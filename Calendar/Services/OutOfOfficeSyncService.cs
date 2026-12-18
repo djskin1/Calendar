@@ -23,6 +23,91 @@ namespace Calendar.Services
                 Timeout = TimeSpan.FromSeconds(30)
             };
 
+        // =====================================================
+        // AUTOMATIC OUT OF OFFICE SYNCHRONIZATION
+        // =====================================================
+
+        public static async Task<int> RunScheduledAsync(
+            string thumbprint,
+            Action<string> log)
+        {
+            using CentralCalendarDbContext database = new();
+
+            EntraConfiguration? configuration =
+                await database.entraConfigurations
+                    .SingleOrDefaultAsync(item => item.Id == 1);
+
+            if (configuration == null ||
+                !configuration.IsEnabled ||
+                !configuration.OooSyncEnabled)
+            {
+                return 0;
+            }
+
+            DateTime now = DateTime.UtcNow;
+
+            int interval = Math.Clamp(
+                configuration.OooSyncIntervalMinutes,
+                1,
+                15);
+
+            bool manualRequest =
+                configuration.OooSyncRequestedUtc.HasValue &&
+                (
+                    !configuration.LastOooAttemptUtc.HasValue ||
+
+                    configuration.OooSyncRequestedUtc.Value >
+                    configuration.LastOooAttemptUtc.Value
+                );
+
+            bool intervalElapsed =
+                !configuration.LastOooAttemptUtc.HasValue ||
+
+                configuration.LastOooAttemptUtc.Value
+                    .AddMinutes(interval) <= now;
+
+            if (!manualRequest && !intervalElapsed)
+            {
+                return 0;
+            }
+
+            configuration.LastOooAttemptUtc = now;
+
+            configuration.LastOooResult = null;
+
+            await database.SaveChangesAsync();
+
+            int result;
+
+            try
+            {
+                log("Starting automatic OOO synchronization.");
+
+                result = await SyncAllAsync(
+                    thumbprint,
+                    configuration.OooImportNotes,
+                    log);
+            }
+            catch (Exception ex)
+            {
+                log($"Synchronization failed: {ex.GetType().Name}");
+
+                result = 1;
+            }
+
+            configuration.LastOooResult = result;
+
+            if (result == 0)
+            {
+                configuration.LastOooSuccessUtc =
+                    DateTime.UtcNow;
+            }
+
+            await database.SaveChangesAsync();
+
+            return result;
+        }
+
 
         // =====================================================
         // SYNCHRONIZE ALL EMPLOYEES

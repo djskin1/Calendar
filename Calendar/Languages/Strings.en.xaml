@@ -1006,6 +1006,22 @@
     <sys:String x:Key="OooEndTime">End time</sys:String>
     <sys:String x:Key="OooDepartureTime">Departure time</sys:String>
     <sys:String x:Key="OooNotesDescription">Notes will be used as internal automatic replies in Microsoft 365.</sys:String>
+
+    <sys:String x:Key="OooSyncTitle">Out of Office synchronization</sys:String>
+    <sys:String x:Key="OooAutoEnabled">Enable automatic synchronization</sys:String>
+    <sys:String x:Key="OooImportNotes">Import Out of Office notes</sys:String>
+    <sys:String x:Key="OooIntervalMinutes">Synchronization interval (minutes)</sys:String>
+    <sys:String x:Key="OooSyncNow">Sync now</sys:String>
+    <sys:String x:Key="OooLastAttempt">Last attempt</sys:String>
+    <sys:String x:Key="OooLastSuccess">Last fully successful synchronization</sys:String>
+    <sys:String x:Key="OooSyncStatus">Synchronization status</sys:String>
+    <sys:String x:Key="OooSyncOff">Synchronization disabled</sys:String>
+    <sys:String x:Key="OooSyncQueued">Synchronization requested</sys:String>
+    <sys:String x:Key="OooSyncOk">Completed successfully</sys:String>
+    <sys:String x:Key="OooSyncIncomplete">Incomplete - check the log</sys:String>
+    <sys:String x:Key="OooSyncFailed">Synchronization failed</sys:String>
+    <sys:String x:Key="OooSyncUnfinished">Running or interrupted</sys:String>
 </ResourceDictionary>
+
 
 

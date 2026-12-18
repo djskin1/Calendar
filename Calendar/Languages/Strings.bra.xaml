@@ -548,6 +548,22 @@
     <sys:String x:Key="OooEndTime">Eindtijd</sys:String>
     <sys:String x:Key="OooDepartureTime">Vertrektijd</sys:String>
     <sys:String x:Key="OooNotesDescription">Opmerkingen worden gebruikt als interne automatische antwoorden in Microsoft 365.</sys:String>
+
+    <sys:String x:Key="OooSyncTitle">Afwezigheid synchroniseren</sys:String>
+    <sys:String x:Key="OooAutoEnabled">Automatische synchronisatie aanzetten</sys:String>
+    <sys:String x:Key="OooImportNotes">Afwezigheidsberichten importeren</sys:String>
+    <sys:String x:Key="OooIntervalMinutes">Synchronisatie-interval (minuten)</sys:String>
+    <sys:String x:Key="OooSyncNow">Nou synchroniseren</sys:String>
+    <sys:String x:Key="OooLastAttempt">Leste poging</sys:String>
+    <sys:String x:Key="OooLastSuccess">Leste volledig geslaagde synchronisatie</sys:String>
+    <sys:String x:Key="OooSyncStatus">Synchronisatiestatus</sys:String>
+    <sys:String x:Key="OooSyncOff">Synchronisatie uitgezet</sys:String>
+    <sys:String x:Key="OooSyncQueued">Synchronisatie aangevraagd</sys:String>
+    <sys:String x:Key="OooSyncOk">Goed afgerond</sys:String>
+    <sys:String x:Key="OooSyncIncomplete">Onvolledig - bekijk het logboek</sys:String>
+    <sys:String x:Key="OooSyncFailed">Synchronisatie mislukt</sys:String>
+    <sys:String x:Key="OooSyncUnfinished">Bezig of onderbroken</sys:String>
 </ResourceDictionary>
+
 
 
