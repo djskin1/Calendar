@@ -548,6 +548,36 @@ namespace Calendar.Data
                 .HasForeignKey(item => item.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // =====================================================
+            // PERSONAL USER SETTINGS
+            // =====================================================
+
+            modelBuilder.Entity<User>()
+                .Property(user => user.LanguageCode)
+                .HasMaxLength(20)
+                .HasDefaultValue("en");
+
+            modelBuilder.Entity<User>()
+                .Property(user => user.Theme)
+                .HasMaxLength(20)
+                .HasDefaultValue("System");
+
+
+            // =====================================================
+            // PERSONAL LOCAL ADMINISTRATOR SETTINGS
+            // =====================================================
+
+            modelBuilder.Entity<LocalAdministrator>()
+                .Property(admin => admin.LanguageCode)
+                .HasMaxLength(20)
+                .HasDefaultValue("en");
+
+            modelBuilder.Entity<LocalAdministrator>()
+                .Property(admin => admin.Theme)
+                .HasMaxLength(20)
+                .HasDefaultValue("System");
+
+
         }
     }
 }

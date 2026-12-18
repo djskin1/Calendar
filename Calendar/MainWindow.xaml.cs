@@ -35,6 +35,9 @@ namespace CompanyCalendar
         private bool _isEntraGlobalAdministrator = false;
         private bool _isEntraAppAdministrator = false;
         private int? _currentEntraUserId;
+        private int? _currentLocalAdministratorId;
+        private bool _isApplyingPersonalSettings;
+        private bool _isSavingPersonalSettings;
         private bool _accountActionInProgress = false;
         private byte[]? _brandingLogoData;
         private string? _brandingLogoFileName;
@@ -545,7 +548,15 @@ namespace CompanyCalendar
             _searchTimer.Tick +=
                 SearchTimer_Tick;
 
-            AppearanceComboBox.SelectedIndex = 0;
+            ApplyPersonalSettings("en", "System");
+
+            Closing += (_, args) =>
+            {
+                if (_isSavingPersonalSettings)
+                {
+                    args.Cancel = true;
+                }
+            };
 
             // LoadCalendar();
 
@@ -553,35 +564,261 @@ namespace CompanyCalendar
 
         //language //
 
-        private void LanguageComboBox_SelectionChanged(
-            object sender,
-            SelectionChangedEventArgs e)
+        // =====================================================
+        // APPLY PERSONAL SETTINGS
+        // =====================================================
+
+        private void ApplyPersonalSettings(
+            string? languageCode,
+            string? theme)
         {
-            if (LanguageComboBox.SelectedValue is not string languageCode)
+            _isApplyingPersonalSettings = true;
+
+            try
+            {
+                string selectedLanguage =
+                    LocalizationService.Languages
+                        .FirstOrDefault(language =>
+                            string.Equals(
+                                language.Code,
+                                languageCode,
+                                StringComparison.OrdinalIgnoreCase))
+                        ?.Code ?? "en";
+
+                string selectedTheme =
+                    theme is "Light" or "Dark" or "System"
+                        ? theme
+                        : "System";
+
+
+                // Apply language.
+
+                LocalizationService.SetLanguage(
+                    selectedLanguage);
+
+                LanguageComboBox.SelectedValue =
+                    selectedLanguage;
+
+
+                // Apply appearance.
+
+                ThemeService.SetTheme(
+                    selectedTheme);
+
+                foreach (ComboBoxItem item
+                         in AppearanceComboBox.Items)
+                {
+                    if (item.Tag?.ToString() == selectedTheme)
+                    {
+                        AppearanceComboBox.SelectedItem = item;
+
+                        break;
+                    }
+                }
+
+
+                // Update application title.
+
+                Title =
+                    $"{LocalizationService.Get("AppName")} " +
+                    $"{VersionService.CurrentVersion}";
+            }
+            finally
+            {
+                _isApplyingPersonalSettings = false;
+            }
+        }
+
+        // =====================================================
+        // SAVE PERSONAL SETTINGS
+        // =====================================================
+
+        private async Task SavePersonalSettingsAsync(
+            string? languageCode = null,
+            string? theme = null)
+        {
+            if (!_isAuthenticated ||
+                _isApplyingPersonalSettings ||
+                _isSavingPersonalSettings)
             {
                 return;
             }
 
-            LocalizationService.SetLanguage(languageCode);
+            _isSavingPersonalSettings = true;
+
+            string previousLanguage =
+                LocalizationService.CurrentLanguagesCode;
+
+            string previousTheme =
+                ThemeService.CurrentTheme;
+
+            LanguageComboBox.IsEnabled = false;
+
+            AppearanceComboBox.IsEnabled = false;
+
+            try
+            {
+                // Apply the selected settings.
+
+                ApplyPersonalSettings(
+                    languageCode ?? previousLanguage,
+                    theme ?? previousTheme);
+
+
+                using CentralCalendarDbContext database = new();
+
+
+                // =================================================
+                // MICROSOFT ENTRA ID USER
+                // =================================================
+
+                if (_currentEntraUserId is int userId)
+                {
+                    User? user =
+                        await database.Users
+                            .SingleOrDefaultAsync(item =>
+                                item.Id == userId &&
+                                item.IsActive);
+
+                    if (user == null)
+                    {
+                        throw new UnauthorizedAccessException(
+                            LocalizationService.Get(
+                                "NotSignedIn"));
+                    }
+
+                    if (languageCode != null)
+                    {
+                        user.LanguageCode =
+                            LocalizationService.CurrentLanguagesCode;
+                    }
+
+                    if (theme != null)
+                    {
+                        user.Theme =
+                            ThemeService.CurrentTheme;
+                    }
+                }
+
+
+                // =================================================
+                // LOCAL ADMINISTRATOR
+                // =================================================
+
+                else if (_isLocalAdministrator &&
+                         _currentLocalAdministratorId
+                             is int administratorId)
+                {
+                    LocalAdministrator? administrator =
+                        await database.LocalAdministrators
+                            .SingleOrDefaultAsync(item =>
+                                item.Id == administratorId &&
+                                item.IsEnabled);
+
+                    if (administrator == null)
+                    {
+                        throw new UnauthorizedAccessException(
+                            LocalizationService.Get(
+                                "NotSignedIn"));
+                    }
+
+                    if (languageCode != null)
+                    {
+                        administrator.LanguageCode =
+                            LocalizationService.CurrentLanguagesCode;
+                    }
+
+                    if (theme != null)
+                    {
+                        administrator.Theme =
+                            ThemeService.CurrentTheme;
+                    }
+                }
+                else
+                {
+                    throw new UnauthorizedAccessException(
+                        LocalizationService.Get(
+                            "NotSignedIn"));
+                }
+
+
+                // Save settings to the central database.
+
+                await database.SaveChangesAsync();
+
+                UpdateAdminAccess();
+            }
+            catch (Exception ex)
+            {
+                // Restore the previous settings if saving fails.
+
+                ApplyPersonalSettings(
+                    previousLanguage,
+                    previousTheme);
+
+                UpdateAdminAccess();
+
+                MessageBox.Show(
+                    ex.Message,
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                LanguageComboBox.IsEnabled = true;
+
+                AppearanceComboBox.IsEnabled = true;
+
+                _isSavingPersonalSettings = false;
+            }
         }
 
-        private void AppearanceComboBox_SelectionChanged(
+        private async void LanguageComboBox_SelectionChanged(
             object sender,
             SelectionChangedEventArgs e)
         {
+            if (!_isAuthenticated ||
+                _isApplyingPersonalSettings ||
+                _isSavingPersonalSettings)
+            {
+                return;
+            }
+
+            if (LanguageComboBox.SelectedValue
+                is not string languageCode)
+            {
+                return;
+            }
+
+            await SavePersonalSettingsAsync(
+                languageCode: languageCode);
+        }
+
+        private async void AppearanceComboBox_SelectionChanged(
+            object sender,
+            SelectionChangedEventArgs e)
+        {
+            if (!_isAuthenticated ||
+                _isApplyingPersonalSettings ||
+                _isSavingPersonalSettings)
+            {
+                return;
+            }
+
             if (AppearanceComboBox.SelectedItem
                 is not ComboBoxItem selectedItem)
             {
                 return;
             }
 
-            if (selectedItem.Tag
-                is not string theme)
+            if (selectedItem.Tag is not string theme)
             {
                 return;
             }
 
-            ThemeService.SetTheme(theme);
+            await SavePersonalSettingsAsync(
+                theme: theme);
         }
 
         // Search //
@@ -3111,12 +3348,38 @@ namespace CompanyCalendar
             ShowAdminHome();
         }
 
-        private void SettingsButton_Click(
-            object sender,
-            RoutedEventArgs e)
+        private async void SettingsButton_Click(
+    object sender,
+    RoutedEventArgs e)
         {
+            if (!_isAuthenticated)
+            {
+                return;
+            }
+
             HideAllPages();
-            SettingsPage.Visibility = Visibility.Visible;
+
+            SettingsPage.Visibility =
+                Visibility.Visible;
+
+            try
+            {
+                DelegationSettingsPanel.IsEnabled = false;
+
+                await LoadCalendarDelegationSettingsAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                DelegationSettingsPanel.IsEnabled = true;
+            }
         }
 
         private void SearchButton_Click(
@@ -3384,29 +3647,52 @@ namespace CompanyCalendar
 
 
                 // =====================================================
+                // LOAD ADMINISTRATOR PERMISSIONS
+                // =====================================================
+
+                bool isAppAdministrator =
+                    await database.UserRoles
+                        .AnyAsync(item =>
+                            item.UserId == user.Id &&
+                            item.Role != null &&
+                            item.Role.IsActive &&
+                            item.Role.Code == "administrator");
+
+
+                // =====================================================
+                // LOAD PERSONAL SETTINGS
+                // =====================================================
+
+                ApplyPersonalSettings(
+                    user.LanguageCode,
+                    user.Theme);
+
+
+                // =====================================================
                 // SUCCESSFUL AUTHENTICATION
                 // =====================================================
 
                 _currentEntraUserId = user.Id;
+
+                _currentLocalAdministratorId = null;
 
                 _currentUserName =
                     string.IsNullOrWhiteSpace(user.DisplayName)
                         ? profile.DisplayName
                         : user.DisplayName;
 
-                _isAuthenticated = true;
-
                 _isLocalAdministrator = false;
 
                 _isEntraGlobalAdministrator = false;
 
                 _isEntraAppAdministrator =
-                    await database.UserRoles
-                    .AnyAsync(item =>
-                    item.UserId == user.Id &&
-                    item.Role != null &&
-                    item.Role.IsActive &&
-                    item.Role.Code == "administrator");
+                    isAppAdministrator;
+
+                _isAuthenticated = true;
+
+                UpdateAdminAccess();
+
+                await LoadCalendarFromDatabaseAsync();
 
                 UpdateAdminAccess();
             }
@@ -3455,32 +3741,63 @@ namespace CompanyCalendar
 
                 using CentralCalendarDbContext database = new();
 
-                bool hasAdministratorRole =
+                if (loginWindow.AuthenticatedAdminId
+                    is not int administratorId)
+                {
+                    return;
+                }
+
+                LocalAdministrator? administrator =
                     await database.LocalAdministrators
-                        .AnyAsync(admin =>
-                            admin.Username == loginWindow.Username &&
+                        .AsNoTracking()
+                        .SingleOrDefaultAsync(admin =>
+                            admin.Id == administratorId &&
                             admin.IsEnabled &&
                             admin.LocalAdministratorRoles.Any(item =>
                                 item.Role != null &&
                                 item.Role.Code == "administrator" &&
                                 item.Role.IsActive));
 
-                if (!hasAdministratorRole)
+                if (administrator == null)
                 {
                     throw new UnauthorizedAccessException(
                         "The account does not have the Administrator role.");
                 }
 
+
+                // =====================================================
+                // LOAD PERSONAL SETTINGS
+                // =====================================================
+
+                ApplyPersonalSettings(
+                    administrator.LanguageCode,
+                    administrator.Theme);
+
+
+                // =====================================================
+                // SUCCESSFUL AUTHENTICATION
+                // =====================================================
+
                 _currentEntraUserId = null;
 
+                _currentLocalAdministratorId =
+                    administrator.Id;
+
                 _isAuthenticated = true;
+
                 _isLocalAdministrator = true;
+
                 _isEntraGlobalAdministrator = false;
+
                 _isEntraAppAdministrator = false;
 
                 _currentUserName =
                     loginWindow.AuthenticatedAdminDisplayName
                     ?? loginWindow.Username;
+
+                UpdateAdminAccess();
+
+                await LoadCalendarFromDatabaseAsync();
 
                 UpdateAdminAccess();
             }

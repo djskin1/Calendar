@@ -16,6 +16,10 @@
 
         public bool IsEnabled { get; set; } = true;
 
+        public string LanguageCode { get; set; } = "en";
+
+        public string Theme { get; set; } = "System";
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public DateTime? LastLoginAt { get; set; }

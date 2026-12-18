@@ -208,6 +208,7 @@ namespace Calendar.Localization
                 Application.Current.Windows)
             {
                 window.FlowDirection = direction;
+                CurrentLanguagesCode = language.Code;
             }
         }
 

@@ -1623,6 +1623,72 @@
                                 <ComboBoxItem Tag="Dark"
                                               Content="{DynamicResource AppearanceDark}"/>
                             </ComboBox>
+                            <!-- Calendar Delegation -->
+
+                            <Border x:Name="DelegationSettingsPanel"
+                                Background="{DynamicResource SurfaceBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="22"
+                                Margin="0,0,0,15"
+                                Visibility="Collapsed">     
+
+                                <StackPanel>
+
+                                    <TextBlock Text="{DynamicResource CalendarDelegation}"
+                   FontSize="17"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource PrimaryTextBrush}"/>
+
+                                    <TextBlock Text="{DynamicResource CalendarDelegationDescription}"
+                   Foreground="{DynamicResource SecondaryTextBrush}"
+                   TextWrapping="Wrap"
+                   Margin="0,4,0,15"/>
+
+                                    <TextBlock Text="{DynamicResource Employee}"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource PrimaryTextBrush}"
+                   Margin="0,0,0,6"/>
+
+                                    <ComboBox x:Name="DelegationEmployeeComboBox"
+                  Height="40"
+                  DisplayMemberPath="DisplayName"
+                  SelectedValuePath="Id"
+                  Margin="0,0,0,10"/>
+
+                                    <Button Content="{DynamicResource GrantAccess}"
+                Width="180"
+                Height="38"
+                HorizontalAlignment="Left"
+                Click="GrantCalendarAccessButton_Click"/>
+
+                                    <Separator Margin="0,20"/>
+
+                                    <TextBlock Text="{DynamicResource Permissions}"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource PrimaryTextBrush}"
+                   Margin="0,0,0,10"/>
+
+                                    <ListBox x:Name="DelegatedEmployeesListBox"
+                 DisplayMemberPath="DisplayName"
+                 SelectedValuePath="Id"
+                 Background="{DynamicResource InputBackgroundBrush}"
+                 Foreground="{DynamicResource PrimaryTextBrush}"
+                 BorderBrush="{DynamicResource BorderBrush}"
+                 MinHeight="90"
+                 MaxHeight="180"
+                 Margin="0,0,0,10"/>
+
+                                    <Button Content="{DynamicResource RevokeAccess}"
+                Width="180"
+                Height="38"
+                HorizontalAlignment="Left"
+                Click="RevokeCalendarAccessButton_Click"/>
+
+                                </StackPanel>
+
+                            </Border>
                         </StackPanel>
                     </Border>
 

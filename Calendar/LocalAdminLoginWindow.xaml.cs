@@ -21,12 +21,13 @@ namespace Calendar
                 ? VisiblePasswordTextBox.Text
                 : PasswordTextBox.Password;
 
+        public int? AuthenticatedAdminId { get; private set; }
+
         public string? AuthenticatedAdminDisplayName
         {
             get;
             private set;
         }
-
 
         public LocalAdminLoginWindow()
         {
@@ -42,7 +43,6 @@ namespace Calendar
             };
         }
 
-
         // =========================================================
         // USERNAME
         // =========================================================
@@ -53,7 +53,6 @@ namespace Calendar
         {
             UpdatePlaceholders();
         }
-
 
         // =========================================================
         // PASSWORD
@@ -66,14 +65,12 @@ namespace Calendar
             UpdatePlaceholders();
         }
 
-
         private void VisiblePasswordTextBox_TextChanged(
             object sender,
             TextChangedEventArgs e)
         {
             UpdatePlaceholders();
         }
-
 
         private void ShowPasswordButton_Click(
             object sender,
@@ -272,7 +269,6 @@ namespace Calendar
                         administrator.PasswordSalt,
                         administrator.PasswordIterations);
 
-
                 // Incorrect password
 
                 if (!passwordCorrect)
@@ -282,14 +278,12 @@ namespace Calendar
                     return;
                 }
 
-
                 // Successful login
 
                 administrator.LastLoginAt =
                     DateTime.UtcNow;
 
                 await database.SaveChangesAsync();
-
 
                 AuthenticatedAdminDisplayName =
                     string.IsNullOrWhiteSpace(
@@ -298,7 +292,7 @@ namespace Calendar
                         ? administrator.Username
                         : administrator.DisplayName;
 
-
+                AuthenticatedAdminId = administrator.Id;
                 DialogResult = true;
             }
             catch (Exception)
@@ -310,7 +304,6 @@ namespace Calendar
                 SignInButton.IsEnabled = true;
             }
         }
-
 
         // =========================================================
         // INVALID LOGIN
@@ -345,7 +338,6 @@ namespace Calendar
             FocusPassword();
         }
 
-
         private void FocusPassword()
         {
             if (_isPasswordVisible)
@@ -357,7 +349,6 @@ namespace Calendar
                 PasswordTextBox.Focus();
             }
         }
-
 
         // =========================================================
         // ERROR
@@ -371,7 +362,6 @@ namespace Calendar
             ErrorText.Visibility =
                 Visibility.Visible;
         }
-
 
         // =========================================================
         // CANCEL
