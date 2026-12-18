@@ -4879,15 +4879,10 @@ namespace CompanyCalendar
             // MICROSOFT 365 OUT OF OFFICE IMPORT
             // =====================================================
 
-            DateTime minimumSyncTime =
-                DateTime.UtcNow.AddMinutes(-20);
-
             List<OutOfOfficeSnapshot> outlookAbsences =
                 await database.OutOfOfficeSnapshots
-                    .AsNoTracking()
-                    .Where(item =>
-                        item.LastCheckedUtc >= minimumSyncTime)
-                    .ToListAsync();
+                .AsNoTracking()
+                .ToListAsync();
 
             foreach (OutOfOfficeSnapshot absence in outlookAbsences)
             {
@@ -4945,6 +4940,8 @@ namespace CompanyCalendar
                             StatusCode = "MV",
 
                             Recurrence = "Once",
+
+                            ModifiedAt = absence.LastCheckedUtc,
 
                             Notes =
                                 string.IsNullOrWhiteSpace(absence.Notes)
@@ -5633,6 +5630,21 @@ namespace CompanyCalendar
                 _isAuthenticated
                     ? entry.Notes
                     : null;
+
+            if (entry.Id == 0 &&
+                entry.ModifiedAt is DateTime lastSync &&
+                lastSync < DateTime.UtcNow.AddMinutes(-20))
+            {
+                cell.Text += " ⚠";
+
+                if (_isAuthenticated)
+                {
+                    cell.Notes =
+                        $"{LocalizationService.Get("LastSync")}: " +
+                        $"{FormatOooDate(lastSync)}\n\n" +
+                        cell.Notes;
+                }
+            }
 
             if (!string.IsNullOrWhiteSpace(cell.Notes))
             {
