@@ -37,6 +37,8 @@ namespace Calendar.Data
 
         public DbSet<CalendarGroup> calendarGroups => Set<CalendarGroup>();
 
+        public DbSet<CalendarGroupMember> CalendarGroupMembers => Set<CalendarGroupMember>();
+
         public DbSet<EntraConfiguration> entraConfigurations => Set<EntraConfiguration>();
 
         public DbSet<CalendarStatus> CalendarStatuses => Set<CalendarStatus>();
@@ -517,6 +519,34 @@ namespace Calendar.Data
                 .HasIndex(country => country.IsBlockingCountry)
                 .IsUnique()
                 .HasFilter("[IsBlockingCountry] = 1");
+
+            // User calendar visibility
+
+            modelBuilder.Entity<User>()
+                .Property(user => user.IsVisibleInCalendar)
+                .HasDefaultValue(true);
+
+
+            // Calendar group membership
+
+            modelBuilder.Entity<CalendarGroupMember>()
+                .HasKey(item => new
+                {
+                    item.CalendarGroupId,
+                    item.UserId
+                });
+
+            modelBuilder.Entity<CalendarGroupMember>()
+                .HasOne(item => item.CalendarGroup)
+                .WithMany()
+                .HasForeignKey(item => item.CalendarGroupId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<CalendarGroupMember>()
+                .HasOne(item => item.User)
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
         }
     }

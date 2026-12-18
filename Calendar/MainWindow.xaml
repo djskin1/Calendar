@@ -440,45 +440,149 @@
                           FontSize="12"
                           IsReadOnly="True">
 
-                    <DataGrid.Resources>
+                    <DataGrid.GroupStyle>
 
-                        <!-- Department / function group -->
+                        <GroupStyle>
 
-                        <Style TargetType="{x:Type GroupItem}">
+                            <GroupStyle.ContainerStyle>
 
-                            <Setter Property="Template">
+                                <Style TargetType="{x:Type GroupItem}">
 
-                                <Setter.Value>
+                                    <Setter Property="Template">
 
-                                    <ControlTemplate TargetType="{x:Type GroupItem}">
+                                        <Setter.Value>
 
-                                        <StackPanel>
+                                            <ControlTemplate
+                            TargetType="{x:Type GroupItem}">
 
-                                            <Border Background="#EEF2F3"
-                                                    BorderBrush="#D1D5DB"
-                                                    BorderThickness="0,1,0,1"
-                                                    Padding="8,5">
+                                                <StackPanel>
 
-                                                <TextBlock Text="{Binding Name}"
-                                                           FontWeight="Bold"
-                                                           FontSize="13"
-                                                           Foreground="#111827"/>
+                                                    <!-- Group header -->
 
-                                            </Border>
+                                                    <Border
+                                    Background="{DynamicResource SecondarySurfaceBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="0,1,0,1"
+                                    Padding="6,4">
 
-                                            <ItemsPresenter/>
+                                                        <ToggleButton
+                                        x:Name="GroupToggle"
+                                        IsChecked="True"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Foreground="{DynamicResource PrimaryTextBrush}"
+                                        HorizontalContentAlignment="Stretch"
+                                        Cursor="Hand">
 
-                                        </StackPanel>
+                                                            <ToggleButton.Template>
 
-                                    </ControlTemplate>
+                                                                <ControlTemplate
+                                                TargetType="ToggleButton">
 
-                                </Setter.Value>
+                                                                    <Border
+                                                    Background="{TemplateBinding Background}"
+                                                    Padding="4">
 
-                            </Setter>
+                                                                        <ContentPresenter
+                                                        HorizontalAlignment="Left"
+                                                        VerticalAlignment="Center"/>
 
-                        </Style>
+                                                                    </Border>
 
-                    </DataGrid.Resources>
+                                                                </ControlTemplate>
+
+                                                            </ToggleButton.Template>
+
+                                                            <StackPanel
+                                            Orientation="Horizontal">
+
+                                                                <!-- Plus / minus -->
+
+                                                                <Border
+                                                Width="19"
+                                                Height="19"
+                                                Margin="0,0,9,0"
+                                                CornerRadius="3"
+                                                BorderThickness="1"
+                                                BorderBrush="{DynamicResource BorderBrush}">
+
+                                                                    <TextBlock
+                                                    x:Name="GroupSymbol"
+                                                    Text="+"
+                                                    FontSize="15"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{DynamicResource PrimaryTextBrush}"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"/>
+
+                                                                </Border>
+
+                                                                <!-- Group name -->
+
+                                                                <TextBlock
+                                                Text="{Binding Name}"
+                                                FontSize="13"
+                                                FontWeight="SemiBold"
+                                                Foreground="{DynamicResource PrimaryTextBrush}"
+                                                VerticalAlignment="Center"/>
+
+                                                                <!-- Number of employees -->
+
+                                                                <TextBlock
+                                                Text="{Binding ItemCount,
+                                                       StringFormat=' ({0})'}"
+                                                Margin="5,0,0,0"
+                                                Foreground="{DynamicResource SecondaryTextBrush}"
+                                                VerticalAlignment="Center"/>
+
+                                                            </StackPanel>
+
+                                                        </ToggleButton>
+
+                                                    </Border>
+
+                                                    <!-- Employees -->
+
+                                                    <ItemsPresenter
+                                    x:Name="GroupItems"
+                                    Visibility="Collapsed"/>
+
+                                                </StackPanel>
+
+                                                <ControlTemplate.Triggers>
+
+                                                    <Trigger
+                                    SourceName="GroupToggle"
+                                    Property="IsChecked"
+                                    Value="True">
+
+                                                        <Setter
+                                        TargetName="GroupItems"
+                                        Property="Visibility"
+                                        Value="Visible"/>
+
+                                                        <Setter
+                                        TargetName="GroupSymbol"
+                                        Property="Text"
+                                        Value="−"/>
+
+                                                    </Trigger>
+
+                                                </ControlTemplate.Triggers>
+
+                                            </ControlTemplate>
+
+                                        </Setter.Value>
+
+                                    </Setter>
+
+                                </Style>
+
+                            </GroupStyle.ContainerStyle>
+
+                        </GroupStyle>
+
+                    </DataGrid.GroupStyle>
 
                     <!-- Employee is the only static column.
                          Date columns are generated from C#. -->
@@ -2417,29 +2521,46 @@
 
 
                                 <DataGrid x:Name="AdminUsersDataGrid"
-                                  AutoGenerateColumns="False"
-                                  IsReadOnly="True"
-                                  CanUserAddRows="False"
-                                  HeadersVisibility="Column"
-                                  MinHeight="300">
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="False"
+                                      CanUserAddRows="False"
+                                      CanUserDeleteRows="False"
+                                      HeadersVisibility="Column"
+                                      MinHeight="300">      
 
                                     <DataGrid.Columns>
 
-                                        <DataGridTextColumn Header="{DynamicResource DisplayName}"
-                                                    Binding="{Binding DisplayName}"
-                                                    Width="*"/>
+                                        <DataGridTextColumn
+                                            Header="{DynamicResource DisplayName}"
+                                            Binding="{Binding DisplayName}"
+                                            IsReadOnly="True"
+                                            Width="*"/>
 
-                                        <DataGridTextColumn Header="{DynamicResource Email}"
-                                                    Binding="{Binding Email}"
-                                                    Width="250"/>
+                                        <DataGridTextColumn
+                                            Header="{DynamicResource Email}"
+                                            Binding="{Binding Email}"
+                                            IsReadOnly="True"
+                                            Width="250"/>       
 
-                                        <DataGridCheckBoxColumn Header="{DynamicResource Active}"
-                                                        Binding="{Binding IsActive}"
-                                                        Width="80"/>
+                                        <DataGridCheckBoxColumn
+                Header="{DynamicResource Active}"
+                Binding="{Binding IsActive,
+                          Mode=TwoWay,
+                          UpdateSourceTrigger=PropertyChanged}"
+                Width="80"/>
 
-                                        <DataGridTextColumn Header="{DynamicResource Roles}"
-                                                    Binding="{Binding Roles}"
-                                                    Width="220"/>
+                                            <DataGridCheckBoxColumn
+                Header="{DynamicResource VisibleInCalendar}"
+                Binding="{Binding IsVisibleInCalendar,
+                          Mode=TwoWay,
+                          UpdateSourceTrigger=PropertyChanged}"
+                Width="150"/>
+
+                                        <DataGridTextColumn
+                Header="{DynamicResource Roles}"
+                Binding="{Binding Roles}"
+                IsReadOnly="True"
+                Width="220"/>
 
                                     </DataGrid.Columns>
 
@@ -2459,6 +2580,12 @@
                                     Height="36"
                                     Margin="10,0,0,0"
                                     Click="AssignUserRoleButton_Click"/>
+
+                                    <Button Content="{DynamicResource Save}"
+                                        Width="120"
+                                        Height="36"
+                                        Margin="10,0,0,0"
+                                        Click="SaveUserSettingsButton_Click"/>
 
                                 </StackPanel>
 

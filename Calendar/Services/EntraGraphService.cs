@@ -430,9 +430,164 @@ namespace Calendar.Services
 
 
             await database.SaveChangesAsync();
-
-
+            await SyncVisibleGroupMembersAsync(accessToken);
             return entraGroups.Count;
+        }
+
+        // =====================================================
+        // VISIBLE GROUP MEMBERS
+        // =====================================================
+
+        public async Task<int> SyncVisibleGroupMembersAsync()
+        {
+            string accessToken =
+                await GetAuthenticationAsync();
+
+            return await SyncVisibleGroupMembersAsync(
+                accessToken);
+        }
+
+
+        private async Task<int> SyncVisibleGroupMembersAsync(
+            string accessToken)
+        {
+            using CentralCalendarDbContext database = new();
+
+            List<CalendarGroup> groups =
+                await database.calendarGroups
+                    .AsNoTracking()
+                    .Where(group =>
+                        group.IsActive &&
+                        group.IsVisibleInCalendar)
+                    .ToListAsync();
+
+            List<User> users =
+                await database.Users
+                    .AsNoTracking()
+                    .Where(user => user.EntraObjectId != null)
+                    .ToListAsync();
+
+            Dictionary<string, int> usersByObjectId =
+                users.ToDictionary(
+                    user => user.EntraObjectId!,
+                    user => user.Id,
+                    StringComparer.OrdinalIgnoreCase);
+
+            HashSet<(int GroupId, int UserId)> desiredMemberships =
+                new();
+
+
+            // =====================================================
+            // DOWNLOAD GROUP MEMBERS
+            // =====================================================
+
+            foreach (CalendarGroup group in groups)
+            {
+                if (!Guid.TryParse(
+                        group.EntraObjectId,
+                        out Guid groupObjectId))
+                {
+                    throw new InvalidOperationException(
+                        "Invalid Entra group identity.");
+                }
+
+                string? nextUrl =
+                    "https://graph.microsoft.com/v1.0/groups/" +
+                    $"{groupObjectId:D}/transitiveMembers";
+
+                HashSet<string> visitedPages =
+                    new(StringComparer.Ordinal);
+
+                while (!string.IsNullOrWhiteSpace(nextUrl))
+                {
+                    if (!visitedPages.Add(nextUrl))
+                    {
+                        throw new InvalidOperationException(
+                            "Repeated Microsoft Graph page.");
+                    }
+
+                    var page =
+                        await GetAsync<
+                            EntraGraphCollection<EntraUserProfile>>(
+                                nextUrl,
+                                accessToken);
+
+                    if (page.Value == null)
+                    {
+                        throw new InvalidOperationException(
+                            "Invalid group membership response.");
+                    }
+
+                    foreach (EntraUserProfile member in page.Value)
+                    {
+                        if (usersByObjectId.TryGetValue(
+                                member.Id,
+                                out int userId))
+                        {
+                            desiredMemberships.Add(
+                                (group.Id, userId));
+                        }
+                    }
+
+                    nextUrl = page.NextLink;
+                }
+            }
+
+
+            // =====================================================
+            // UPDATE DATABASE
+            // =====================================================
+
+            List<CalendarGroupMember> existingMemberships =
+                await database.CalendarGroupMembers
+                    .ToListAsync();
+
+            HashSet<(int GroupId, int UserId)> existingKeys =
+                existingMemberships
+                    .Select(item =>
+                        (item.CalendarGroupId, item.UserId))
+                    .ToHashSet();
+
+            HashSet<int> selectedGroupIds =
+                groups.Select(group => group.Id)
+                    .ToHashSet();
+
+
+            // Remove memberships no longer present in Entra.
+
+            foreach (CalendarGroupMember existing
+                     in existingMemberships)
+            {
+                if (selectedGroupIds.Contains(
+                        existing.CalendarGroupId) &&
+                    !desiredMemberships.Contains(
+                        (existing.CalendarGroupId, existing.UserId)))
+                {
+                    database.CalendarGroupMembers.Remove(existing);
+                }
+            }
+
+
+            // Add missing memberships.
+
+            foreach (var membership in desiredMemberships)
+            {
+                if (existingKeys.Contains(membership))
+                {
+                    continue;
+                }
+
+                database.CalendarGroupMembers.Add(
+                    new CalendarGroupMember
+                    {
+                        CalendarGroupId = membership.GroupId,
+                        UserId = membership.UserId
+                    });
+            }
+
+            await database.SaveChangesAsync();
+
+            return desiredMemberships.Count;
         }
 
 

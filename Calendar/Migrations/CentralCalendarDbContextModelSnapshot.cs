@@ -17,7 +17,7 @@ namespace Calendar.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.11")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -115,6 +115,21 @@ namespace Calendar.Migrations
                         .IsUnique();
 
                     b.ToTable("calendarGroups");
+                });
+
+            modelBuilder.Entity("Calendar.Models.CalendarGroupMember", b =>
+                {
+                    b.Property<int>("CalendarGroupId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("CalendarGroupId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("CalendarGroupMembers");
                 });
 
             modelBuilder.Entity("Calendar.Models.CalendarStatus", b =>
@@ -860,6 +875,11 @@ namespace Calendar.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsVisibleInCalendar")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.HasKey("Id");
 
                     b.HasIndex("EntraObjectId")
@@ -920,6 +940,25 @@ namespace Calendar.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("CalendarEntries");
+                });
+
+            modelBuilder.Entity("Calendar.Models.CalendarGroupMember", b =>
+                {
+                    b.HasOne("Calendar.Models.CalendarGroup", "CalendarGroup")
+                        .WithMany()
+                        .HasForeignKey("CalendarGroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Calendar.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CalendarGroup");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Calendar.Models.LocalAdministratorRole", b =>

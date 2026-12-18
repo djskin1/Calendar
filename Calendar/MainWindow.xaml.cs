@@ -353,6 +353,44 @@ namespace CompanyCalendar
             }
         }
 
+        private async void SaveUserSettingsButton_Click(
+    object sender,
+    RoutedEventArgs e)
+        {
+            if (!HasAdminAccess)
+            {
+                return;
+            }
+
+            try
+            {
+                AdminUsersDataGrid.CommitEdit(
+                    DataGridEditingUnit.Cell, true);
+
+                AdminUsersDataGrid.CommitEdit(
+                    DataGridEditingUnit.Row, true);
+                if (AdminUsersDataGrid.ItemsSource
+                    is not IEnumerable<AdminUserRow> users)
+                {
+                    return;
+                }
+
+                await RoleService.SaveUserSettingsAsync(users);
+
+                await LoadUsersAndAdministratorsAsync();
+
+                await LoadCalendarFromDatabaseAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
         private async void AssignUserRoleButton_Click(
     object sender,
     RoutedEventArgs e)
@@ -1147,50 +1185,113 @@ namespace CompanyCalendar
         }
 
         private async void SaveGroupsButton_Click(
-    object sender,
-    RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
-            if (AdminGroupsDataGrid.ItemsSource
-                is not IEnumerable<CalendarGroup> groups)
+            if (!HasAdminAccess)
             {
                 return;
             }
 
+            Button? saveButton = sender as Button;
 
-            using CentralCalendarDbContext database = new();
-
-
-            foreach (CalendarGroup row in groups)
+            try
             {
-                CalendarGroup? databaseGroup =
-                    await database.calendarGroups
-                        .FirstOrDefaultAsync(
-                            group => group.Id == row.Id);
-
-
-                if (databaseGroup == null)
+                if (saveButton != null)
                 {
-                    continue;
+                    saveButton.IsEnabled = false;
                 }
 
+                Mouse.OverrideCursor = Cursors.Wait;
 
-                databaseGroup.IsVisibleInCalendar =
-                    row.IsVisibleInCalendar;
+                AdminGroupsDataGrid.CommitEdit(
+                    DataGridEditingUnit.Cell, true);
 
-                databaseGroup.ModifiedAt =
-                    DateTime.UtcNow;
+                AdminGroupsDataGrid.CommitEdit(
+                    DataGridEditingUnit.Row, true);
+
+                if (AdminGroupsDataGrid.ItemsSource
+                    is not IEnumerable<CalendarGroup> groups)
+                {
+                    return;
+                }
+
+                using CentralCalendarDbContext database = new();
+
+                foreach (CalendarGroup row in groups)
+                {
+                    CalendarGroup? databaseGroup =
+                        await database.calendarGroups
+                            .FirstOrDefaultAsync(
+                                group => group.Id == row.Id);
+
+                    if (databaseGroup == null)
+                    {
+                        continue;
+                    }
+
+                    databaseGroup.IsVisibleInCalendar =
+                        row.IsVisibleInCalendar;
+
+                    databaseGroup.ModifiedAt =
+                        DateTime.UtcNow;
+                }
+
+                await database.SaveChangesAsync();
+
+                EntraConfiguration? configuration =
+                    await database.entraConfigurations
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(item => item.Id == 1);
+
+                bool hasVisibleGroups =
+                    await database.calendarGroups.AnyAsync(
+                        group =>
+                            group.IsActive &&
+                            group.IsVisibleInCalendar);
+
+                if (configuration != null &&
+                    configuration.IsEnabled &&
+                    hasVisibleGroups)
+                {
+                    IntPtr windowHandle =
+                        new WindowInteropHelper(this).Handle;
+
+                    EntraGraphService entraService =
+                        new(configuration, windowHandle);
+
+                    await entraService.SyncVisibleGroupMembersAsync();
+                }
+
+                await LoadAdminGroupsAsync();
+
+                await LoadCalendarFromDatabaseAsync();
+
+                MessageBox.Show(
+                    LocalizationService.Get("GroupsSaved"),
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
             }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
 
-
-            await database.SaveChangesAsync();
-
-
-            MessageBox.Show(
-                LocalizationService.Get("GroupsSaved"),
-                LocalizationService.Get("AppName"),
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+                if (saveButton != null)
+                {
+                    saveButton.IsEnabled = true;
+                }
+            }
         }
+
 
         private async void AdminStatusesButton_Click(
     object sender,
@@ -2219,6 +2320,8 @@ namespace CompanyCalendar
                 IntPtr windowHandle = new WindowInteropHelper(this).Handle;
                 EntraGraphService entraService = new(configuration, windowHandle);
                 int GroupCount = await entraService.SyncGroupsAsync();
+                await LoadAdminGroupsAsync();
+                await LoadCalendarFromDatabaseAsync();
 
                 MessageBox.Show(
                     $"{LocalizationService.Get("GroupSyncComplete")} " +
@@ -2943,19 +3046,55 @@ namespace CompanyCalendar
         private void HideAllPages()
         {
             CalendarPage.Visibility = Visibility.Collapsed;
+
             HelpPage.Visibility = Visibility.Collapsed;
+
             SearchPage.Visibility = Visibility.Collapsed;
+
             SettingsPage.Visibility = Visibility.Collapsed;
+
             AdminPage.Visibility = Visibility.Collapsed;
+
+            AdminBrandingPage.Visibility = Visibility.Collapsed;
+
+            AdminUserPage.Visibility = Visibility.Collapsed;
+
+            AdminGroupsPage.Visibility = Visibility.Collapsed;
+
+            AdminStatusesPage.Visibility = Visibility.Collapsed;
+
+            AdminPublicHolidayPage.Visibility = Visibility.Collapsed;
+
+            AdminCompanyEventsPage.Visibility = Visibility.Collapsed;
+
+            AdminEntraIdPage.Visibility = Visibility.Collapsed;
+
+            AdminBackupRestorePage.Visibility = Visibility.Collapsed;
+
+            AdminUpdatesPage.Visibility = Visibility.Collapsed;
         }
 
-        private void CalendarButton_Click(
+        private async void CalendarButton_Click(
             object sender,
             RoutedEventArgs e)
         {
-            HideAllPages();
-            CalendarPage.Visibility = Visibility.Visible;
-            LoadCalendar();
+            try
+            {
+                HideAllPages();
+
+                CalendarPage.Visibility =
+                    Visibility.Visible;
+
+                await LoadCalendarFromDatabaseAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
 
         private void AdminButton_Click(
@@ -3804,8 +3943,36 @@ namespace CompanyCalendar
             List<User> users =
                 await database.Users
                     .AsNoTracking()
-                    .Where(user => user.IsActive)
+                    .Where(user =>
+                        user.IsActive &&
+                        user.IsVisibleInCalendar)
                     .OrderBy(user => user.DisplayName)
+                    .ToListAsync();
+
+            // =====================================================
+            // VISIBLE CALENDAR GROUPS
+            // =====================================================
+
+            List<CalendarGroup> visibleGroups =
+                await database.calendarGroups
+                    .AsNoTracking()
+                    .Where(group =>
+                        group.IsActive &&
+                        group.IsVisibleInCalendar)
+                    .OrderBy(group => group.DisplayName)
+                    .ToListAsync();
+
+            List<int> visibleGroupIds =
+                visibleGroups
+                    .Select(group => group.Id)
+                    .ToList();
+
+            List<CalendarGroupMember> groupMembers =
+                await database.CalendarGroupMembers
+                    .AsNoTracking()
+                    .Where(member =>
+                        visibleGroupIds.Contains(
+                            member.CalendarGroupId))
                     .ToListAsync();
 
 
@@ -4196,23 +4363,52 @@ namespace CompanyCalendar
             // EMPLOYEE ROWS
             // =====================================================
 
+            string allGroupName =
+    LocalizationService.Get("All");
+
+            string informationGroupName =
+                LocalizationService.Get("CalendarInformation");
+
+            HashSet<string> usedGroupNames =
+                new(StringComparer.OrdinalIgnoreCase)
+                {
+        allGroupName,
+        informationGroupName
+                };
+
+            Dictionary<int, string> groupNames = new();
+
+            foreach (CalendarGroup group in visibleGroups)
+            {
+                string name =
+                    string.IsNullOrWhiteSpace(group.DisplayName)
+                        ? $"Group {group.Id}"
+                        : group.DisplayName;
+
+                while (!usedGroupNames.Add(name))
+                {
+                    name += $" ({group.Id})";
+                }
+
+                groupNames.Add(group.Id, name);
+            }
+
+
+            // =====================================================
+            // CREATE EMPLOYEE ROWS
+            // =====================================================
+
             foreach (User user in users)
             {
                 CalendarEmployeeRowViewModel row =
                     new()
                     {
-                        UserID =
-                            user.Id,
+                        UserID = user.Id,
 
-                        DisplayName =
-                            user.DisplayName,
+                        DisplayName = user.DisplayName,
 
-                        // Totdat Entra group-membership aan Users
-                        // is gekoppeld staat iedereen onder All.
-                        GroupName =
-                            LocalizationService.Get("All")
+                        GroupName = allGroupName
                     };
-
 
                 for (int dayIndex = 0;
                      dayIndex < CalendarDaysToShow;
@@ -4223,26 +4419,73 @@ namespace CompanyCalendar
                             .AddDays(dayIndex)
                             .Date;
 
-
                     CalendarDayCellViewModel cell =
                         CreateCalendarCell(
                             user.Id,
                             date,
                             entryByUserAndDate,
                             statusByCode,
-
-                            // Alleen holidays van het blocking
-                            // country komen hier binnen.
                             holidayByDate);
 
-
-                    row.Days.Add(
-                        cell);
+                    row.Days.Add(cell);
                 }
 
+                // Every visible employee appears under All.
 
-                rows.Add(
-                    row);
+                rows.Add(row);
+            }
+
+
+            // =====================================================
+            // CREATE ROWS FOR SELECTED ENTRA GROUPS
+            // =====================================================
+
+            Dictionary<int, CalendarEmployeeRowViewModel>
+                employeeRowsById =
+                    rows
+                        .Where(row => row.UserID > 0)
+                        .ToDictionary(row => row.UserID);
+
+            foreach (CalendarGroup group in visibleGroups)
+            {
+                HashSet<int> memberIds =
+                    groupMembers
+                        .Where(member =>
+                            member.CalendarGroupId == group.Id)
+                        .Select(member => member.UserId)
+                        .ToHashSet();
+
+                foreach (User user in users)
+                {
+                    if (!memberIds.Contains(user.Id))
+                    {
+                        continue;
+                    }
+
+                    if (!employeeRowsById.TryGetValue(
+                            user.Id,
+                            out CalendarEmployeeRowViewModel? employeeRow))
+                    {
+                        continue;
+                    }
+
+                    CalendarEmployeeRowViewModel groupRow =
+                        new()
+                        {
+                            UserID = employeeRow.UserID,
+
+                            DisplayName =
+                                employeeRow.DisplayName,
+
+                            GroupName =
+                                groupNames[group.Id],
+
+                            Days =
+                                employeeRow.Days
+                        };
+
+                    rows.Add(groupRow);
+                }
             }
 
 
@@ -4276,10 +4519,22 @@ namespace CompanyCalendar
             view.GroupDescriptions.Clear();
 
 
-            view.GroupDescriptions.Add(
-                new PropertyGroupDescription(
-                    nameof(
-                        CalendarEmployeeRowViewModel.GroupName)));
+            PropertyGroupDescription groupDescription =
+                new(nameof(CalendarEmployeeRowViewModel.GroupName));
+
+            groupDescription.GroupNames.Add(
+                informationGroupName);
+
+            groupDescription.GroupNames.Add(
+                allGroupName);
+
+            foreach (CalendarGroup group in visibleGroups)
+            {
+                groupDescription.GroupNames.Add(
+                    groupNames[group.Id]);
+            }
+
+            view.GroupDescriptions.Add(groupDescription);
 
 
             CalendarGrid.ItemsSource =

@@ -154,6 +154,7 @@ namespace Calendar.Services
                     DisplayName = user.DisplayName,
                     Email = user.Email,
                     IsActive = user.IsActive,
+                    IsVisibleInCalendar = user.IsVisibleInCalendar,
 
                     Roles = user.UserRoles.Any()
                         ? string.Join(
@@ -167,6 +168,36 @@ namespace Calendar.Services
                         : "-"
                 })
                 .ToList();
+        }
+
+        public static async Task SaveUserSettingsAsync(
+            IEnumerable<AdminUserRow> users)
+        {
+            using CentralCalendarDbContext database = new();
+
+            List<User> databaseUsers =
+                await database.Users.ToListAsync();
+
+            Dictionary<int, User> usersById =
+                databaseUsers.ToDictionary(user => user.Id);
+
+            foreach (AdminUserRow row in users)
+            {
+                if (!usersById.TryGetValue(
+                        row.Id,
+                        out User? databaseUser))
+                {
+                    continue;
+                }
+
+                databaseUser.IsActive =
+                    row.IsActive;
+
+                databaseUser.IsVisibleInCalendar =
+                    row.IsVisibleInCalendar;
+            }
+
+            await database.SaveChangesAsync();
         }
 
 
