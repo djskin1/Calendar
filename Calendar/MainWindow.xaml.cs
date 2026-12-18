@@ -615,7 +615,7 @@ namespace CompanyCalendar
 
                     string? thumbprint =
                         OutOfOfficeSyncService
-                            .FindLocalCertificateThumbprint();
+                            .FindServerAuthentication();
 
 
                     // SERVER SYNCHRONIZATION
@@ -2816,8 +2816,7 @@ namespace CompanyCalendar
 
                 string? thumbprint =
                     OutOfOfficeSyncService
-                        .FindLocalCertificateThumbprint();
-
+                        .FindServerAuthentication();
 
                 // SERVER
 

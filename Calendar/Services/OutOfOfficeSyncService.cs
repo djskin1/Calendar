@@ -2,14 +2,18 @@
 using Calendar.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Client;
+using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.IO;
+using System.Threading.Tasks;
 
 namespace Calendar.Services
 {
@@ -23,6 +27,7 @@ namespace Calendar.Services
             {
                 Timeout = TimeSpan.FromSeconds(30)
             };
+
 
         // =====================================================
         // SYNCHRONIZE SIGNED-IN MICROSOFT USER
@@ -55,7 +60,9 @@ namespace Calendar.Services
                         item.IsActive);
 
             if (user == null ||
-                !Guid.TryParse(user.EntraObjectId, out Guid expectedId))
+                !Guid.TryParse(
+                    user.EntraObjectId,
+                    out Guid expectedId))
             {
                 throw new UnauthorizedAccessException(
                     "Invalid Central Calendar user.");
@@ -67,7 +74,8 @@ namespace Calendar.Services
                         parentWindowHandle,
                         allowInteractive);
 
-            // Verify the Microsoft account.
+
+            // VERIFY MICROSOFT ACCOUNT
 
             using HttpRequestMessage profileRequest = new(
                 HttpMethod.Get,
@@ -88,7 +96,9 @@ namespace Calendar.Services
                     await profileResponse.Content.ReadAsStringAsync());
 
             if (!Guid.TryParse(
-                    profile.RootElement.GetProperty("id").GetString(),
+                    profile.RootElement
+                        .GetProperty("id")
+                        .GetString(),
                     out Guid actualId) ||
                 actualId != expectedId)
             {
@@ -97,7 +107,7 @@ namespace Calendar.Services
             }
 
 
-            // Read automatic replies from Microsoft 365.
+            // READ AUTOMATIC REPLIES
 
             using HttpRequestMessage request = new(
                 HttpMethod.Get,
@@ -118,7 +128,8 @@ namespace Calendar.Services
                 JsonDocument.Parse(
                     await response.Content.ReadAsStringAsync());
 
-            JsonElement settings = document.RootElement;
+            JsonElement settings =
+                document.RootElement;
 
             string status =
                 settings.GetProperty("status")
@@ -157,12 +168,14 @@ namespace Calendar.Services
 
             bool shouldDisplay =
                 alwaysEnabled ||
-                (status == "scheduled" &&
-                 endUtc.HasValue &&
-                 endUtc.Value > DateTime.UtcNow);
+                (
+                    status == "scheduled" &&
+                    endUtc.HasValue &&
+                    endUtc.Value > DateTime.UtcNow
+                );
 
 
-            // Read the existing database snapshot.
+            // LOAD DATABASE SNAPSHOT
 
             OutOfOfficeSnapshot? snapshot =
                 await database.OutOfOfficeSnapshots
@@ -170,7 +183,7 @@ namespace Calendar.Services
                         item.UserId == userId);
 
 
-            // Remove OOO when disabled or expired.
+            // REMOVE DISABLED OR EXPIRED OOO
 
             if (!shouldDisplay)
             {
@@ -185,7 +198,7 @@ namespace Calendar.Services
             }
 
 
-            // Create or update OOO snapshot.
+            // CREATE OR UPDATE SNAPSHOT
 
             if (snapshot == null)
             {
@@ -214,6 +227,28 @@ namespace Calendar.Services
 
             await database.SaveChangesAsync();
         }
+
+
+        // =====================================================
+        // FIND SERVER AUTHENTICATION
+        // =====================================================
+
+        public static string? FindServerAuthentication()
+        {
+#if DEBUG
+            string? secret =
+                Environment.GetEnvironmentVariable(
+                    "CENTRALCALENDAR_CLIENT_SECRET");
+
+            if (!string.IsNullOrWhiteSpace(secret))
+            {
+                return "client-secret";
+            }
+#endif
+
+            return FindLocalCertificateThumbprint();
+        }
+
 
         // =====================================================
         // FIND LOCAL SYNCHRONIZATION CERTIFICATE
@@ -273,99 +308,107 @@ namespace Calendar.Services
             }
         }
 
+
         // =====================================================
-// AUTOMATIC OUT OF OFFICE SYNCHRONIZATION
-// =====================================================
+        // AUTOMATIC OUT OF OFFICE SYNCHRONIZATION
+        // =====================================================
 
-public static async Task<int> RunScheduledAsync(
-    string thumbprint,
-    Action<string> log)
-{
-    using FileStream? syncLock =
-        TryAcquireSyncLock();
+        public static async Task<int> RunScheduledAsync(
+            string thumbprint,
+            Action<string> log)
+        {
+            using FileStream? syncLock =
+                TryAcquireSyncLock();
 
-    if (syncLock == null)
-    {
-        return 0;
-    }
+            if (syncLock == null)
+            {
+                return 0;
+            }
 
-    using CentralCalendarDbContext database = new();
+            using CentralCalendarDbContext database = new();
 
-    EntraConfiguration? configuration =
-        await database.entraConfigurations
-            .SingleOrDefaultAsync(item => item.Id == 1);
+            EntraConfiguration? configuration =
+                await database.entraConfigurations
+                    .SingleOrDefaultAsync(item => item.Id == 1);
 
-    if (configuration == null ||
-        !configuration.IsEnabled ||
-        !configuration.OooSyncEnabled)
-    {
-        return 0;
-    }
+            if (configuration == null ||
+                !configuration.IsEnabled ||
+                !configuration.OooSyncEnabled)
+            {
+                return 0;
+            }
 
-    DateTime now = DateTime.UtcNow;
+            DateTime now = DateTime.UtcNow;
 
-    int interval = Math.Clamp(
-        configuration.OooSyncIntervalMinutes,
-        1,
-        15);
+            int interval = Math.Clamp(
+                configuration.OooSyncIntervalMinutes,
+                1,
+                15);
 
-    bool manualRequest =
-        configuration.OooSyncRequestedUtc.HasValue &&
-        (
-            !configuration.LastOooAttemptUtc.HasValue ||
+            bool manualRequest =
+                configuration.OooSyncRequestedUtc.HasValue &&
+                (
+                    !configuration.LastOooAttemptUtc.HasValue ||
 
-            configuration.OooSyncRequestedUtc.Value >
-            configuration.LastOooAttemptUtc.Value
-        );
+                    configuration.OooSyncRequestedUtc.Value >
+                    configuration.LastOooAttemptUtc.Value
+                );
 
-    bool intervalElapsed =
-        !configuration.LastOooAttemptUtc.HasValue ||
+            bool intervalElapsed =
+                !configuration.LastOooAttemptUtc.HasValue ||
 
-        configuration.LastOooAttemptUtc.Value
-            .AddMinutes(interval) <= now;
+                configuration.LastOooAttemptUtc.Value
+                    .AddMinutes(interval) <= now;
 
-    if (!manualRequest && !intervalElapsed)
-    {
-        return 0;
-    }
+            if (!manualRequest && !intervalElapsed)
+            {
+                return 0;
+            }
 
-    configuration.LastOooAttemptUtc = now;
-    configuration.LastOooResult = null;
 
-    await database.SaveChangesAsync();
+            // REGISTER SYNCHRONIZATION ATTEMPT
 
-    int result;
+            configuration.LastOooAttemptUtc = now;
+            configuration.LastOooResult = null;
 
-    try
-    {
-        log("Starting automatic OOO synchronization.");
+            await database.SaveChangesAsync();
 
-        result = await SyncAllCoreAsync(
-            thumbprint,
-            configuration.OooImportNotes,
-            log);
-    }
-    catch (Exception ex)
-    {
-        log(
-            $"Synchronization failed: " +
-            $"{ex.GetType().Name}: {ex.Message}");
+            int result;
 
-        result = 1;
-    }
+            try
+            {
+                log("Starting automatic OOO synchronization.");
 
-    configuration.LastOooResult = result;
+                result = await SyncAllCoreAsync(
+                    thumbprint,
+                    configuration.OooImportNotes,
+                    log);
+            }
+            catch (Exception ex)
+            {
+                log(
+                    $"Synchronization failed: " +
+                    $"{ex.GetType().Name}");
 
-    if (result == 0)
-    {
-        configuration.LastOooSuccessUtc =
-            DateTime.UtcNow;
-    }
+                result = 1;
+            }
 
-    await database.SaveChangesAsync();
 
-    return result;
-}
+            // SAVE SYNCHRONIZATION RESULT
+
+            configuration.LastOooResult = result;
+
+            if (result == 0)
+            {
+                configuration.LastOooSuccessUtc =
+                    DateTime.UtcNow;
+            }
+
+            await database.SaveChangesAsync();
+
+            return result;
+        }
+
 
         // =====================================================
         // MANUAL OUT OF OFFICE SYNCHRONIZATION
@@ -404,16 +447,18 @@ public static async Task<int> RunScheduledAsync(
         {
             using CentralCalendarDbContext database = new();
 
-            var configuration =
+            EntraConfiguration? configuration =
                 await database.entraConfigurations
                     .AsNoTracking()
                     .FirstOrDefaultAsync(item => item.Id == 1);
 
             if (configuration == null ||
                 !configuration.IsEnabled ||
-                !Guid.TryParse(configuration.TenantId,
+                !Guid.TryParse(
+                    configuration.TenantId,
                     out Guid tenantId) ||
-                !Guid.TryParse(configuration.ClientId,
+                !Guid.TryParse(
+                    configuration.ClientId,
                     out Guid clientId))
             {
                 throw new InvalidOperationException(
@@ -422,42 +467,79 @@ public static async Task<int> RunScheduledAsync(
 
 
             // =================================================
-            // CERTIFICATE AUTHENTICATION
+            // SERVER AUTHENTICATION
             // =================================================
 
-            using X509Store store = new(
-                StoreName.My,
-                StoreLocation.CurrentUser);
+            bool useSecret =
+                string.Equals(
+                    thumbprint,
+                    "client-secret",
+                    StringComparison.Ordinal);
 
-            store.Open(OpenFlags.ReadOnly);
-
-            using X509Certificate2 certificate =
-                store.Certificates
-                    .Find(
-                        X509FindType.FindByThumbprint,
-                        thumbprint.Replace(" ", ""),
-                        validOnly: false)
-                    .OfType<X509Certificate2>()
-                    .FirstOrDefault(item =>
-                        item.HasPrivateKey &&
-                        item.NotBefore <= DateTime.Now &&
-                        item.NotAfter > DateTime.Now)
-
-                ?? throw new InvalidOperationException(
-                    "Central Calendar certificate not found.");
-
-            IConfidentialClientApplication application =
+            var builder =
                 ConfidentialClientApplicationBuilder
                     .Create(clientId.ToString())
                     .WithAuthority(
                         AzureCloudInstance.AzurePublic,
-                        tenantId.ToString())
-                    .WithCertificate(certificate)
-                    .Build();
+                        tenantId.ToString());
+
+            using X509Store? store =
+                useSecret
+                    ? null
+                    : new X509Store(
+                        StoreName.My,
+                        StoreLocation.CurrentUser);
+
+            store?.Open(OpenFlags.ReadOnly);
+
+            using X509Certificate2? certificate =
+                store == null
+                    ? null
+                    : store.Certificates
+                        .Find(
+                            X509FindType.FindByThumbprint,
+                            thumbprint.Replace(" ", ""),
+                            validOnly: false)
+                        .OfType<X509Certificate2>()
+                        .FirstOrDefault(item =>
+                            item.HasPrivateKey &&
+                            item.NotBefore <= DateTime.Now &&
+                            item.NotAfter > DateTime.Now);
+
+            if (useSecret)
+            {
+#if DEBUG
+                string? secret =
+                    Environment.GetEnvironmentVariable(
+                        "CENTRALCALENDAR_CLIENT_SECRET");
+
+                if (string.IsNullOrWhiteSpace(secret))
+                {
+                    throw new InvalidOperationException(
+                        "Synchronization secret is missing.");
+                }
+
+                builder.WithClientSecret(secret);
+#else
+                throw new InvalidOperationException(
+                    "Development secret authentication " +
+                    "is disabled in Release builds.");
+#endif
+            }
+            else
+            {
+                builder.WithCertificate(
+                    certificate ??
+                    throw new InvalidOperationException(
+                        "Central Calendar certificate not found."));
+            }
+
+            IConfidentialClientApplication application =
+                builder.Build();
 
 
             // =================================================
-            // LOAD EMPLOYEES
+            // LOAD ALL EMPLOYEES
             // =================================================
 
             List<User> users =
@@ -484,13 +566,16 @@ public static async Task<int> RunScheduledAsync(
                 try
                 {
                     if (!Guid.TryParse(
-                        user.EntraObjectId,
-                        out Guid objectId))
+                            user.EntraObjectId,
+                            out Guid objectId))
                     {
                         failed++;
 
                         continue;
                     }
+
+
+                    // ACQUIRE APPLICATION ACCESS TOKEN
 
                     AuthenticationResult token =
                         await application
@@ -500,6 +585,9 @@ public static async Task<int> RunScheduledAsync(
                                     "https://graph.microsoft.com/.default"
                                 })
                             .ExecuteAsync();
+
+
+                    // READ EMPLOYEE MAILBOX SETTINGS
 
                     string endpoint =
                         "https://graph.microsoft.com/v1.0/users/" +
@@ -517,22 +605,33 @@ public static async Task<int> RunScheduledAsync(
                     using HttpResponseMessage response =
                         await Http.SendAsync(request);
 
+
+                    // HANDLE GRAPH THROTTLING
+
                     if ((int)response.StatusCode is 429 or 503)
                     {
-                        log("Microsoft Graph temporarily unavailable.");
+                        log(
+                            "Microsoft Graph temporarily unavailable.");
 
                         return 2;
                     }
 
+
+                    // HANDLE GRAPH ERRORS
+
                     if (!response.IsSuccessStatusCode)
                     {
-                        log($"User {user.Id}: HTTP " +
+                        log(
+                            $"User {user.Id}: HTTP " +
                             $"{(int)response.StatusCode}");
 
                         failed++;
 
                         continue;
                     }
+
+
+                    // READ OUT OF OFFICE STATUS
 
                     using JsonDocument document =
                         JsonDocument.Parse(
@@ -560,6 +659,9 @@ public static async Task<int> RunScheduledAsync(
                     DateTime? startUtc = null;
                     DateTime? endUtc = null;
 
+
+                    // READ SCHEDULED OUT OF OFFICE PERIOD
+
                     if (status == "scheduled")
                     {
                         startUtc =
@@ -578,6 +680,9 @@ public static async Task<int> RunScheduledAsync(
                                 "Invalid Out of Office period.");
                         }
                     }
+
+
+                    // INCLUDE CURRENT AND FUTURE OOO
 
                     bool shouldDisplay =
                         alwaysEnabled ||
@@ -602,7 +707,7 @@ public static async Task<int> RunScheduledAsync(
 
 
                     // =========================================
-                    // REMOVE DISABLED OUT OF OFFICE
+                    // REMOVE DISABLED OR EXPIRED OUT OF OFFICE
                     // =========================================
 
                     if (!shouldDisplay)
@@ -624,7 +729,7 @@ public static async Task<int> RunScheduledAsync(
 
 
                     // =========================================
-                    // SAVE OUT OF OFFICE
+                    // CREATE OUT OF OFFICE SNAPSHOT
                     // =========================================
 
                     if (snapshot == null)
@@ -637,6 +742,11 @@ public static async Task<int> RunScheduledAsync(
                         syncDatabase.OutOfOfficeSnapshots
                             .Add(snapshot);
                     }
+
+
+                    // =========================================
+                    // UPDATE OUT OF OFFICE SNAPSHOT
+                    // =========================================
 
                     snapshot.IsAlwaysEnabled =
                         alwaysEnabled;
@@ -652,6 +762,11 @@ public static async Task<int> RunScheduledAsync(
 
                     snapshot.Notes = null;
 
+
+                    // =========================================
+                    // IMPORT OUT OF OFFICE MESSAGE
+                    // =========================================
+
                     if (shareNotes &&
                         settings.TryGetProperty(
                             "internalReplyMessage",
@@ -662,6 +777,11 @@ public static async Task<int> RunScheduledAsync(
                                 message.GetString());
                     }
 
+
+                    // =========================================
+                    // SAVE DATABASE CHANGES
+                    // =========================================
+
                     await syncDatabase.SaveChangesAsync();
 
                     log($"User {user.Id}: OOO synchronized");
@@ -671,15 +791,25 @@ public static async Task<int> RunScheduledAsync(
                 }
                 catch (Exception ex)
                 {
-                    log($"User {user.Id}: {ex.GetType().Name}");
+                    log(
+                        $"User {user.Id}: " +
+                        $"{ex.GetType().Name}");
 
                     failed++;
                 }
             }
 
+
+            // =================================================
+            // SYNCHRONIZATION SUMMARY
+            // =================================================
+
             log("Synchronization completed.");
+
             log($"Successful: {successful}");
+
             log($"Out of Office: {outOfOffice}");
+
             log($"Failed: {failed}");
 
             return failed == 0 ? 0 : 2;
@@ -702,13 +832,13 @@ public static async Task<int> RunScheduledAsync(
                     .GetString() ?? "";
 
             if (Regex.IsMatch(
-                dateTime,
-                @"(?:Z|[+-]\d{2}:\d{2})$",
-                RegexOptions.IgnoreCase))
+                    dateTime,
+                    @"(?:Z|[+-]\d{2}:\d{2})$",
+                    RegexOptions.IgnoreCase))
             {
                 return DateTimeOffset.Parse(
-                    dateTime,
-                    CultureInfo.InvariantCulture)
+                        dateTime,
+                        CultureInfo.InvariantCulture)
                     .UtcDateTime;
             }
 
