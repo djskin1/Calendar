@@ -519,6 +519,111 @@ namespace CompanyCalendar
             await LoadUsersAndAdministratorsAsync();
         }
 
+        // =====================================================
+        // AUTOMATIC OUT OF OFFICE SYNCHRONIZATION
+        // =====================================================
+
+        private void StartOooSynchronizationTimer()
+        {
+            DispatcherTimer syncTimer = new()
+            {
+                Interval = TimeSpan.FromSeconds(15)
+            };
+
+            bool synchronizationRunning = false;
+
+            syncTimer.Tick += async (_, _) =>
+            {
+                if (synchronizationRunning)
+                {
+                    return;
+                }
+
+                try
+                {
+                    synchronizationRunning = true;
+
+                    string? thumbprint =
+                        OutOfOfficeSyncService
+                            .FindLocalCertificateThumbprint();
+
+                    if (string.IsNullOrWhiteSpace(thumbprint))
+                    {
+                        return;
+                    }
+
+                    await OutOfOfficeSyncService.RunScheduledAsync(
+                        thumbprint,
+                        global::Calendar.App.WriteSyncLog);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        $"OOO synchronization failed: {ex.Message}");
+                }
+                finally
+                {
+                    synchronizationRunning = false;
+                }
+            };
+
+            syncTimer.Start();
+
+            Closed += (_, _) =>
+            {
+                syncTimer.Stop();
+            };
+        }
+
+        // =====================================================
+        // AUTOMATIC OOO STATUS REFRESH
+        // =====================================================
+
+        private void StartOooStatusRefreshTimer()
+        {
+            DispatcherTimer statusTimer = new()
+            {
+                Interval = TimeSpan.FromSeconds(5)
+            };
+
+            bool refreshing = false;
+
+            statusTimer.Tick += async (_, _) =>
+            {
+                if (refreshing ||
+                    !HasAdminAccess ||
+                    !OooAdminPanel.IsEnabled ||
+                    AdminEntraIdPage.Visibility != Visibility.Visible)
+                {
+                    return;
+                }
+
+                try
+                {
+                    refreshing = true;
+
+                    await LoadOooConfigurationAsync(
+                        loadSettings: false);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        $"OOO status refresh failed: {ex.Message}");
+                }
+                finally
+                {
+                    refreshing = false;
+                }
+            };
+
+            statusTimer.Start();
+
+            Closed += (_, _) =>
+            {
+                statusTimer.Stop();
+            };
+        }
+
         public MainWindow()
         {
             InitializeComponent();
@@ -559,6 +664,9 @@ namespace CompanyCalendar
             };
 
             // LoadCalendar();
+            StartOooSynchronizationTimer();
+
+            StartOooStatusRefreshTimer();
 
         }
 
@@ -2500,7 +2608,6 @@ namespace CompanyCalendar
             });
         }
 
-
         // =====================================================
         // REQUEST IMMEDIATE SYNCHRONIZATION
         // =====================================================
@@ -2511,30 +2618,58 @@ namespace CompanyCalendar
         {
             await RunOooAdminActionAsync(async () =>
             {
-                using CentralCalendarDbContext database = new();
-
-                EntraConfiguration? configuration =
-                    await database.entraConfigurations
-                        .SingleOrDefaultAsync(item => item.Id == 1);
-
-                if (configuration == null ||
-                    !configuration.IsEnabled ||
-                    !configuration.OooSyncEnabled)
+                using (CentralCalendarDbContext database = new())
                 {
-                    throw new InvalidOperationException(
-                        LocalizationService.Get("OooSyncOff"));
+                    EntraConfiguration? configuration =
+                        await database.entraConfigurations
+                            .SingleOrDefaultAsync(item => item.Id == 1);
+
+                    if (configuration == null ||
+                        !configuration.IsEnabled ||
+                        !configuration.OooSyncEnabled)
+                    {
+                        throw new InvalidOperationException(
+                            LocalizationService.Get("OooSyncOff"));
+                    }
+
+                    configuration.OooSyncRequestedUtc =
+                        DateTime.UtcNow;
+
+                    await database.SaveChangesAsync();
                 }
 
-                configuration.OooSyncRequestedUtc =
-                    DateTime.UtcNow;
-
-                await database.SaveChangesAsync();
+                // Show synchronization request.
 
                 await LoadOooConfigurationAsync(
                     loadSettings: false);
+
+
+                // Check for a local synchronization certificate.
+
+                string? thumbprint =
+                    OutOfOfficeSyncService
+                        .FindLocalCertificateThumbprint();
+
+
+                // Execute synchronization on the certificate host.
+
+                if (!string.IsNullOrWhiteSpace(thumbprint))
+                {
+                    OooStatusText.Text =
+                        $"{LocalizationService.Get("OooSyncStatus")}: " +
+                        LocalizationService.Get("OooSyncUnfinished");
+
+                    await OutOfOfficeSyncService.RunScheduledAsync(
+                        thumbprint,
+                        global::Calendar.App.WriteSyncLog);
+
+                    await LoadOooConfigurationAsync(
+                        loadSettings: false);
+
+                    await LoadCalendarFromDatabaseAsync();
+                }
             });
         }
-
 
         // =====================================================
         // REFRESH SYNCHRONIZATION STATUS

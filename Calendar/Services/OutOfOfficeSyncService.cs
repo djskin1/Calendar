@@ -9,6 +9,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.IO;
 
 namespace Calendar.Services
 {
@@ -24,88 +25,180 @@ namespace Calendar.Services
             };
 
         // =====================================================
-        // AUTOMATIC OUT OF OFFICE SYNCHRONIZATION
+        // FIND LOCAL SYNCHRONIZATION CERTIFICATE
         // =====================================================
 
-        public static async Task<int> RunScheduledAsync(
-            string thumbprint,
-            Action<string> log)
+        public static string? FindLocalCertificateThumbprint()
         {
-            using CentralCalendarDbContext database = new();
+            using X509Store store = new(
+                StoreName.My,
+                StoreLocation.CurrentUser);
 
-            EntraConfiguration? configuration =
-                await database.entraConfigurations
-                    .SingleOrDefaultAsync(item => item.Id == 1);
+            store.Open(OpenFlags.ReadOnly);
 
-            if (configuration == null ||
-                !configuration.IsEnabled ||
-                !configuration.OooSyncEnabled)
-            {
-                return 0;
-            }
+            using X509Certificate2? certificate =
+                store.Certificates
+                    .OfType<X509Certificate2>()
+                    .Where(item =>
+                        string.Equals(
+                            item.Subject,
+                            "CN=CentralCalendar",
+                            StringComparison.OrdinalIgnoreCase) &&
+                        item.HasPrivateKey &&
+                        item.NotBefore <= DateTime.Now &&
+                        item.NotAfter > DateTime.Now)
+                    .OrderByDescending(item => item.NotBefore)
+                    .FirstOrDefault();
 
-            DateTime now = DateTime.UtcNow;
+            return certificate?.Thumbprint;
+        }
 
-            int interval = Math.Clamp(
-                configuration.OooSyncIntervalMinutes,
-                1,
-                15);
 
-            bool manualRequest =
-                configuration.OooSyncRequestedUtc.HasValue &&
-                (
-                    !configuration.LastOooAttemptUtc.HasValue ||
+        // =====================================================
+        // PREVENT SIMULTANEOUS SYNCHRONIZATION
+        // =====================================================
 
-                    configuration.OooSyncRequestedUtc.Value >
-                    configuration.LastOooAttemptUtc.Value
-                );
+        private static FileStream? TryAcquireSyncLock()
+        {
+            string directory = Path.Combine(
+                Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData),
+                "CentralCalendar");
 
-            bool intervalElapsed =
-                !configuration.LastOooAttemptUtc.HasValue ||
-
-                configuration.LastOooAttemptUtc.Value
-                    .AddMinutes(interval) <= now;
-
-            if (!manualRequest && !intervalElapsed)
-            {
-                return 0;
-            }
-
-            configuration.LastOooAttemptUtc = now;
-
-            configuration.LastOooResult = null;
-
-            await database.SaveChangesAsync();
-
-            int result;
+            Directory.CreateDirectory(directory);
 
             try
             {
-                log("Starting automatic OOO synchronization.");
-
-                result = await SyncAllAsync(
-                    thumbprint,
-                    configuration.OooImportNotes,
-                    log);
+                return new FileStream(
+                    Path.Combine(directory, "OooSync.lock"),
+                    FileMode.OpenOrCreate,
+                    FileAccess.ReadWrite,
+                    FileShare.None);
             }
-            catch (Exception ex)
+            catch (IOException ex)
+                when ((ex.HResult & 0xFFFF) is 32 or 33)
             {
-                log($"Synchronization failed: {ex.GetType().Name}");
-
-                result = 1;
+                return null;
             }
+        }
 
-            configuration.LastOooResult = result;
+        // =====================================================
+// AUTOMATIC OUT OF OFFICE SYNCHRONIZATION
+// =====================================================
 
-            if (result == 0)
+public static async Task<int> RunScheduledAsync(
+    string thumbprint,
+    Action<string> log)
+{
+    using FileStream? syncLock =
+        TryAcquireSyncLock();
+
+    if (syncLock == null)
+    {
+        return 0;
+    }
+
+    using CentralCalendarDbContext database = new();
+
+    EntraConfiguration? configuration =
+        await database.entraConfigurations
+            .SingleOrDefaultAsync(item => item.Id == 1);
+
+    if (configuration == null ||
+        !configuration.IsEnabled ||
+        !configuration.OooSyncEnabled)
+    {
+        return 0;
+    }
+
+    DateTime now = DateTime.UtcNow;
+
+    int interval = Math.Clamp(
+        configuration.OooSyncIntervalMinutes,
+        1,
+        15);
+
+    bool manualRequest =
+        configuration.OooSyncRequestedUtc.HasValue &&
+        (
+            !configuration.LastOooAttemptUtc.HasValue ||
+
+            configuration.OooSyncRequestedUtc.Value >
+            configuration.LastOooAttemptUtc.Value
+        );
+
+    bool intervalElapsed =
+        !configuration.LastOooAttemptUtc.HasValue ||
+
+        configuration.LastOooAttemptUtc.Value
+            .AddMinutes(interval) <= now;
+
+    if (!manualRequest && !intervalElapsed)
+    {
+        return 0;
+    }
+
+    configuration.LastOooAttemptUtc = now;
+    configuration.LastOooResult = null;
+
+    await database.SaveChangesAsync();
+
+    int result;
+
+    try
+    {
+        log("Starting automatic OOO synchronization.");
+
+        result = await SyncAllCoreAsync(
+            thumbprint,
+            configuration.OooImportNotes,
+            log);
+    }
+    catch (Exception ex)
+    {
+        log(
+            $"Synchronization failed: " +
+            $"{ex.GetType().Name}: {ex.Message}");
+
+        result = 1;
+    }
+
+    configuration.LastOooResult = result;
+
+    if (result == 0)
+    {
+        configuration.LastOooSuccessUtc =
+            DateTime.UtcNow;
+    }
+
+    await database.SaveChangesAsync();
+
+    return result;
+}
+
+        // =====================================================
+        // MANUAL OUT OF OFFICE SYNCHRONIZATION
+        // =====================================================
+
+        public static async Task<int> SyncAllAsync(
+            string thumbprint,
+            bool shareNotes,
+            Action<string> log)
+        {
+            using FileStream? syncLock =
+                TryAcquireSyncLock();
+
+            if (syncLock == null)
             {
-                configuration.LastOooSuccessUtc =
-                    DateTime.UtcNow;
+                log("Synchronization already running.");
+
+                return 2;
             }
 
-            await database.SaveChangesAsync();
-
-            return result;
+            return await SyncAllCoreAsync(
+                thumbprint,
+                shareNotes,
+                log);
         }
 
 
@@ -113,7 +206,7 @@ namespace Calendar.Services
         // SYNCHRONIZE ALL EMPLOYEES
         // =====================================================
 
-        public static async Task<int> SyncAllAsync(
+        private static async Task<int> SyncAllCoreAsync(
             string thumbprint,
             bool shareNotes,
             Action<string> log)

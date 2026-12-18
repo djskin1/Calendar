@@ -127,7 +127,7 @@ namespace Calendar
         // SYNCHRONIZATION LOG
         // =====================================================
 
-        private static void WriteSyncLog(string message)
+        internal static void WriteSyncLog(string message)
         {
             string directory =
                 Path.Combine(
