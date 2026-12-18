@@ -69,6 +69,9 @@ namespace CompanyCalendar
         private readonly DispatcherTimer _searchTimer =
             new DispatcherTimer();
 
+        private readonly System.Threading.SemaphoreSlim
+            _calendarLoadGate = new(1, 1);
+
         private bool IsLocalAdministrator()
         {
             using WindowsIdentity identity = WindowsIdentity.GetCurrent();
@@ -706,6 +709,88 @@ namespace CompanyCalendar
             };
         }
 
+        // =====================================================
+        // AUTOMATIC CENTRAL CALENDAR REFRESH
+        // =====================================================
+
+        private void StartCentralCalendarRefreshTimer()
+        {
+            DispatcherTimer timer = new()
+            {
+                Interval = TimeSpan.FromSeconds(15)
+            };
+
+            bool refreshing = false;
+
+            DateTime? lastDisplayedAttempt = null;
+
+            timer.Tick += async (_, _) =>
+            {
+                if (refreshing ||
+                    _accountActionInProgress ||
+                    CalendarPage.Visibility != Visibility.Visible ||
+                    System.Windows.Application.Current.Windows
+                        .OfType<Window>()
+                        .Any(window =>
+                            window != this &&
+                            window.IsVisible))
+                {
+                    return;
+                }
+
+                try
+                {
+                    refreshing = true;
+
+                    using CentralCalendarDbContext database = new();
+
+                    EntraConfiguration? configuration =
+                        await database.entraConfigurations
+                            .AsNoTracking()
+                            .SingleOrDefaultAsync(item => item.Id == 1);
+
+                    if (configuration == null ||
+                        !configuration.LastOooAttemptUtc.HasValue ||
+                        !configuration.LastOooResult.HasValue)
+                    {
+                        return;
+                    }
+
+                    if (configuration.LastOooResult.Value is not (0 or 2))
+                    {
+                        return;
+                    }
+
+                    if (lastDisplayedAttempt ==
+                        configuration.LastOooAttemptUtc)
+                    {
+                        return;
+                    }
+
+                    await LoadCalendarFromDatabaseAsync();
+
+                    lastDisplayedAttempt =
+                        configuration.LastOooAttemptUtc;
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        $"Calendar refresh failed: {ex.Message}");
+                }
+                finally
+                {
+                    refreshing = false;
+                }
+            };
+
+            timer.Start();
+
+            Closed += (_, _) =>
+            {
+                timer.Stop();
+            };
+        }
+
         public MainWindow()
         {
             InitializeComponent();
@@ -749,6 +834,7 @@ namespace CompanyCalendar
             StartOooSynchronizationTimer();
 
             StartOooStatusRefreshTimer();
+            StartCentralCalendarRefreshTimer();
 
         }
 
@@ -2685,6 +2771,11 @@ namespace CompanyCalendar
                     DateTime.UtcNow;
 
                 await database.SaveChangesAsync();
+
+                if (configuration.OooSyncEnabled)
+                {
+                    OooServerTask.EnsureStarted();
+                }
 
                 await LoadOooConfigurationAsync();
             });
@@ -4894,9 +4985,21 @@ namespace CompanyCalendar
             }
         }
 
-
-
         private async Task LoadCalendarFromDatabaseAsync()
+        {
+            await _calendarLoadGate.WaitAsync();
+
+            try
+            {
+                await LoadCalendarCoreAsync();
+            }
+            finally
+            {
+                _calendarLoadGate.Release();
+            }
+        }
+
+        private async Task LoadCalendarCoreAsync()
         {
             DateTime endDate =
                 _startDate.AddDays(CalendarDaysToShow);
