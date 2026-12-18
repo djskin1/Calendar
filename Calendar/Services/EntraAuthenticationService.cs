@@ -37,22 +37,6 @@ namespace Calendar.Services
         };
 
         // =====================================================
-        // OUT OF OFFICE AUTHENTICATION
-        // =====================================================
-
-        public static async Task<string> GetOutOfOfficeAccessTokenAsync(
-            IntPtr parentWindowHandle)
-        {
-            return await AcquireAccessTokenAsync(
-                parentWindowHandle,
-                new[]
-                {
-            "User.Read",
-            "MailboxSettings.ReadWrite"
-                });
-        }
-
-        // =====================================================
         // USER SIGN-IN
         // =====================================================
 
