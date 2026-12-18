@@ -47,6 +47,8 @@ namespace Calendar.Data
 
         public DbSet<PublicHolidayCountry> PublicHolidayCountries => Set<PublicHolidayCountry>();
 
+        public DbSet<OutOfOfficeSnapshot> OutOfOfficeSnapshots => Set<OutOfOfficeSnapshot>();
+
         protected override void OnConfiguring(
             DbContextOptionsBuilder optionsBuilder)
         {
@@ -601,6 +603,19 @@ namespace Calendar.Data
                 .WithMany()
                 .HasForeignKey(item => item.DelegateUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // =====================================================
+            // MICROSOFT 365 OUT OF OFFICE
+            // =====================================================
+
+            modelBuilder.Entity<OutOfOfficeSnapshot>()
+                .HasKey(item => item.UserId);
+
+            modelBuilder.Entity<OutOfOfficeSnapshot>()
+                .HasOne(item => item.User)
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

@@ -518,6 +518,31 @@ namespace Calendar.Migrations
                     b.ToTable("LocalAdministratorRoles");
                 });
 
+            modelBuilder.Entity("Calendar.Models.OutOfOfficeSnapshot", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EndUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsAlwaysEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("LastCheckedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("StartUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("OutOfOfficeSnapshots");
+                });
+
             modelBuilder.Entity("Calendar.Models.Permission", b =>
                 {
                     b.Property<int>("Id")
@@ -1049,6 +1074,17 @@ namespace Calendar.Migrations
                     b.Navigation("LocalAdministrator");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("Calendar.Models.OutOfOfficeSnapshot", b =>
+                {
+                    b.HasOne("Calendar.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Calendar.Models.RolePermission", b =>
