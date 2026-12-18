@@ -39,6 +39,8 @@ namespace Calendar.Data
 
         public DbSet<CalendarGroupMember> CalendarGroupMembers => Set<CalendarGroupMember>();
 
+        public DbSet<CalendarDelegation> CalendarDelegations => Set<CalendarDelegation>();
+
         public DbSet<EntraConfiguration> entraConfigurations => Set<EntraConfiguration>();
 
         public DbSet<CalendarStatus> CalendarStatuses => Set<CalendarStatus>();
@@ -577,7 +579,28 @@ namespace Calendar.Data
                 .HasMaxLength(20)
                 .HasDefaultValue("System");
 
+            // =====================================================
+            // CALENDAR DELEGATION
+            // =====================================================
 
+            modelBuilder.Entity<CalendarDelegation>()
+                .HasKey(item => new
+                {
+                    item.OwnerUserId,
+                    item.DelegateUserId
+                });
+
+            modelBuilder.Entity<CalendarDelegation>()
+                .HasOne(item => item.OwnerUser)
+                .WithMany()
+                .HasForeignKey(item => item.OwnerUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<CalendarDelegation>()
+                .HasOne(item => item.DelegateUser)
+                .WithMany()
+                .HasForeignKey(item => item.DelegateUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

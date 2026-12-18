@@ -69,6 +69,24 @@ namespace Calendar.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Calendar.Models.CalendarDelegation", b =>
+                {
+                    b.Property<int>("OwnerUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DelegateUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("OwnerUserId", "DelegateUserId");
+
+                    b.HasIndex("DelegateUserId");
+
+                    b.ToTable("CalendarDelegations");
+                });
+
             modelBuilder.Entity("Calendar.Models.CalendarGroup", b =>
                 {
                     b.Property<int>("Id")
@@ -445,6 +463,13 @@ namespace Calendar.Migrations
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<string>("LanguageCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("en");
+
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("datetime2");
 
@@ -458,6 +483,13 @@ namespace Calendar.Migrations
                     b.Property<string>("PasswordSalt")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Theme")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("System");
 
                     b.Property<string>("Username")
                         .IsRequired()
@@ -880,6 +912,20 @@ namespace Calendar.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<string>("LanguageCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("en");
+
+                    b.Property<string>("Theme")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("System");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EntraObjectId")
@@ -940,6 +986,25 @@ namespace Calendar.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("CalendarEntries");
+                });
+
+            modelBuilder.Entity("Calendar.Models.CalendarDelegation", b =>
+                {
+                    b.HasOne("Calendar.Models.User", "DelegateUser")
+                        .WithMany()
+                        .HasForeignKey("DelegateUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Calendar.Models.User", "OwnerUser")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DelegateUser");
+
+                    b.Navigation("OwnerUser");
                 });
 
             modelBuilder.Entity("Calendar.Models.CalendarGroupMember", b =>

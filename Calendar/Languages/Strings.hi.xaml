@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sys="clr-namespace:System;assembly=System.Runtime" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sys="clr-namespace:System;assembly=System.Runtime" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <sys:String x:Key="AppName">केंद्रीय कैलेंडर</sys:String>
     <sys:String x:Key="Version">संस्करण</sys:String>
     <sys:String x:Key="NavCalendar">कैलेंडर</sys:String>
@@ -530,4 +530,12 @@
     <sys:String x:Key="UpdateRequiredMessage">Central Calendar का यह संस्करण न्यूनतम समर्थित संस्करण से नीचे है और इसे अपडेट करना आवश्यक है।</sys:String>
 
 <sys:String x:Key="SyncUsers">उपयोगकर्ता सिंक करें</sys:String>
+
+    <sys:String x:Key="CalendarDelegation">कैलेंडर प्रत्यायोजन</sys:String>
+    <sys:String x:Key="CalendarDelegationDescription">अन्य कर्मचारियों को अपना कैलेंडर संपादित करने की अनुमति दें।</sys:String>
+    <sys:String x:Key="GrantAccess">पहुँच प्रदान करें</sys:String>
+    <sys:String x:Key="RevokeAccess">पहुँच रद्द करें</sys:String>
+    <sys:String x:Key="EmployeeSignInRequired">पहले अपने कर्मचारी खाते से साइन इन करें।</sys:String>
+    <sys:String x:Key="CalendarEntryAccessDenied">आपको इस कैलेंडर को संपादित करने की अनुमति नहीं है।</sys:String>
 </ResourceDictionary>
+

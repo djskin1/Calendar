@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sys="clr-namespace:System;assembly=System.Runtime" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sys="clr-namespace:System;assembly=System.Runtime" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <sys:String x:Key="AppName">中央日曆</sys:String>
     <sys:String x:Key="Version">版本</sys:String>
     <sys:String x:Key="NavCalendar">日曆</sys:String>
@@ -531,4 +531,12 @@
     <sys:String x:Key="UpdateRequiredMessage">此 Central Calendar 版本低於最低支援版本，必須更新。</sys:String>
 
 <sys:String x:Key="SyncUsers">同步使用者</sys:String>
+
+    <sys:String x:Key="CalendarDelegation">行事曆委派</sys:String>
+    <sys:String x:Key="CalendarDelegationDescription">允許其他員工編輯您的行事曆。</sys:String>
+    <sys:String x:Key="GrantAccess">授予存取權限</sys:String>
+    <sys:String x:Key="RevokeAccess">撤銷存取權限</sys:String>
+    <sys:String x:Key="EmployeeSignInRequired">請先使用員工帳戶登入。</sys:String>
+    <sys:String x:Key="CalendarEntryAccessDenied">您沒有編輯此行事曆的權限。</sys:String>
 </ResourceDictionary>
+

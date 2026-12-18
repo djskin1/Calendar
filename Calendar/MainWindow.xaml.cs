@@ -3382,6 +3382,126 @@ namespace CompanyCalendar
             }
         }
 
+        // =====================================================
+        // LOAD CALENDAR DELEGATION SETTINGS
+        // =====================================================
+
+        private async Task LoadCalendarDelegationSettingsAsync()
+        {
+            DelegationEmployeeComboBox.ItemsSource = null;
+
+            DelegatedEmployeesListBox.ItemsSource = null;
+
+            DelegationSettingsPanel.Visibility =
+                Visibility.Collapsed;
+
+            if (!_isAuthenticated ||
+                _currentEntraUserId is not int ownerUserId)
+            {
+                return;
+            }
+
+            var (availableUsers, delegatedUsers) =
+                await CalendarDelegationService
+                    .GetDelegationSettingsAsync(ownerUserId);
+
+            DelegationEmployeeComboBox.ItemsSource =
+                availableUsers;
+
+            DelegatedEmployeesListBox.ItemsSource =
+                delegatedUsers;
+
+            DelegationSettingsPanel.Visibility =
+                Visibility.Visible;
+        }
+
+
+        // =====================================================
+        // GRANT ACCESS
+        // =====================================================
+
+        private async void GrantCalendarAccessButton_Click(
+            object sender,
+            RoutedEventArgs e)
+        {
+            await ChangeCalendarDelegationAsync(true);
+        }
+
+
+        // =====================================================
+        // REVOKE ACCESS
+        // =====================================================
+
+        private async void RevokeCalendarAccessButton_Click(
+            object sender,
+            RoutedEventArgs e)
+        {
+            await ChangeCalendarDelegationAsync(false);
+        }
+
+
+        // =====================================================
+        // CHANGE DELEGATION
+        // =====================================================
+
+        private async Task ChangeCalendarDelegationAsync(
+            bool grantAccess)
+        {
+            if (!_isAuthenticated ||
+                _currentEntraUserId is not int ownerUserId ||
+                !DelegationSettingsPanel.IsEnabled)
+            {
+                return;
+            }
+
+            User? selectedUser =
+                grantAccess
+
+                    ? DelegationEmployeeComboBox.SelectedItem as User
+
+                    : DelegatedEmployeesListBox.SelectedItem as User;
+
+            if (selectedUser == null)
+            {
+                MessageBox.Show(
+                    LocalizationService.Get("SelectUserFirst"),
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+            try
+            {
+                DelegationSettingsPanel.IsEnabled = false;
+
+                Mouse.OverrideCursor = Cursors.Wait;
+
+                await CalendarDelegationService
+                    .SetDelegationAsync(
+                        ownerUserId,
+                        selectedUser.Id,
+                        grantAccess);
+
+                await LoadCalendarDelegationSettingsAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+
+                DelegationSettingsPanel.IsEnabled = true;
+            }
+        }
+
         private void SearchButton_Click(
             object sender,
             RoutedEventArgs e)

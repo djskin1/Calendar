@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sys="clr-namespace:System;assembly=System.Runtime" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sys="clr-namespace:System;assembly=System.Runtime" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <sys:String x:Key="AppName">Calendarium Centrale</sys:String>
     <sys:String x:Key="Version">Versio</sys:String>
     <sys:String x:Key="NavCalendar">Calendarium</sys:String>
@@ -531,4 +531,12 @@
     <sys:String x:Key="UpdateRequiredMessage">Haec versio Central Calendar infra versionem minimam sustentatam est atque renovari debet.</sys:String>
 
 <sys:String x:Key="SyncUsers">Usores synchronizare</sys:String>
+
+    <sys:String x:Key="CalendarDelegation">Delegatio calendarii</sys:String>
+    <sys:String x:Key="CalendarDelegationDescription">Aliis operariis permitte calendarium tuum mutare.</sys:String>
+    <sys:String x:Key="GrantAccess">Accessum concede</sys:String>
+    <sys:String x:Key="RevokeAccess">Accessum revoca</sys:String>
+    <sys:String x:Key="EmployeeSignInRequired">Primum ratione operarii intra.</sys:String>
+    <sys:String x:Key="CalendarEntryAccessDenied">Non licet tibi hoc calendarium mutare.</sys:String>
 </ResourceDictionary>
+

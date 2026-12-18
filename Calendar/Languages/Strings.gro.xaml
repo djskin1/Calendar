@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:sys="clr-namespace:System;assembly=System.Runtime" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <sys:String x:Key="AppName">Centrale Kèlender</sys:String>
     <sys:String x:Key="Version">Versie</sys:String>
@@ -536,4 +536,12 @@
     <sys:String x:Key="UpdateRequiredMessage">Dizze versie van Central Calendar is lager as minimaal ondersteunde versie en mout update worden.</sys:String>
 
 <sys:String x:Key="SyncUsers">Gebroekers synchroniseren</sys:String>
+
+    <sys:String x:Key="CalendarDelegation">Kalenderdelegatie</sys:String>
+    <sys:String x:Key="CalendarDelegationDescription">Geef aandere medewerkers toestemming om dien kalender te bewarken.</sys:String>
+    <sys:String x:Key="GrantAccess">Tougang geven</sys:String>
+    <sys:String x:Key="RevokeAccess">Tougang intrekken</sys:String>
+    <sys:String x:Key="EmployeeSignInRequired">Meld die eerst aan mit dien medewerkersaccount.</sys:String>
+    <sys:String x:Key="CalendarEntryAccessDenied">Doe hest gain toestemming om dizze kalender te bewarken.</sys:String>
 </ResourceDictionary>
+
