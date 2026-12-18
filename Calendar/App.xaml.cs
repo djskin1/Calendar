@@ -11,25 +11,35 @@ namespace Calendar
         {
             base.OnStartup(e);
 
-            // =============================================
-            // NORMAL APPLICATION START
-            // =============================================
-
             bool automaticSync = e.Args.Contains(
                 "--sync-ooo-auto",
                 StringComparer.OrdinalIgnoreCase);
 
-            if (!automaticSync &&
-                !e.Args.Contains(
-                    "--sync-ooo",
-                    StringComparer.OrdinalIgnoreCase))
+            bool manualSync = e.Args.Contains(
+                "--sync-ooo",
+                StringComparer.OrdinalIgnoreCase);
 
 
-                // =============================================
-                // BACKGROUND OOO SYNCHRONIZATION
-                // =============================================
+            // =================================================
+            // NORMAL APPLICATION START
+            // =================================================
 
-                ShutdownMode =
+            if (!automaticSync && !manualSync)
+            {
+                MainWindow =
+                    new CompanyCalendar.MainWindow();
+
+                MainWindow.Show();
+
+                return;
+            }
+
+
+            // =================================================
+            // BACKGROUND OOO SYNCHRONIZATION
+            // =================================================
+
+            ShutdownMode =
                 ShutdownMode.OnExplicitShutdown;
 
             try
@@ -40,11 +50,15 @@ namespace Calendar
                         argument => string.Equals(
                             argument,
                             automaticSync
-                            ? "--sync-ooo-auto"
-                            : "--sync-ooo",
-                        StringComparison.OrdinalIgnoreCase));
+                                ? "--sync-ooo-auto"
+                                : "--sync-ooo",
+                            StringComparison.OrdinalIgnoreCase));
 
-                if (argumentIndex + 1 >= e.Args.Length)
+                if (argumentIndex < 0 ||
+                    argumentIndex + 1 >= e.Args.Length ||
+                    string.IsNullOrWhiteSpace(
+                        e.Args[argumentIndex + 1]) ||
+                    e.Args[argumentIndex + 1].StartsWith("--"))
                 {
                     throw new InvalidOperationException(
                         "Certificate thumbprint is missing.");
@@ -60,22 +74,36 @@ namespace Calendar
 
                 int result;
 
+
+                // =============================================
+                // AUTOMATIC SYNCHRONIZATION
+                // =============================================
+
                 if (automaticSync)
                 {
                     result =
-                        await OutOfOfficeSyncService.RunScheduledAsync(
-                            thumbprint,
-                            WriteSyncLog);
+                        await OutOfOfficeSyncService
+                            .RunScheduledAsync(
+                                thumbprint,
+                                WriteSyncLog);
                 }
+
+
+                // =============================================
+                // MANUAL SYNCHRONIZATION
+                // =============================================
+
                 else
                 {
-                    WriteSyncLog("Starting synchronization.");
+                    WriteSyncLog(
+                        "Starting synchronization.");
 
                     result =
-                        await OutOfOfficeSyncService.SyncAllAsync(
-                            thumbprint,
-                            shareNotes,
-                            WriteSyncLog);
+                        await OutOfOfficeSyncService
+                            .SyncAllAsync(
+                                thumbprint,
+                                shareNotes,
+                                WriteSyncLog);
                 }
 
                 Shutdown(result);
