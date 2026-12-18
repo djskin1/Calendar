@@ -3529,16 +3529,43 @@ namespace CompanyCalendar
             aboutWindow.ShowDialog();
         }
 
-        private void NewEntryButton_Click(
-            object sender,
-            RoutedEventArgs e)
+        private async void NewEntryButton_Click(
+    object sender,
+    RoutedEventArgs e)
         {
-            NewEntryWindow window = new()
+            if (!_isAuthenticated ||
+                _currentEntraUserId is not int userId)
             {
-                Owner = this
-            };
+                MessageBox.Show(
+                    LocalizationService.Get("EmployeeSignInRequired"),
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
 
-            window.ShowDialog();
+                return;
+            }
+
+            try
+            {
+                NewEntryWindow window = new(userId)
+                {
+                    Owner = this,
+                    FlowDirection = this.FlowDirection
+                };
+
+                if (window.ShowDialog() == true)
+                {
+                    await LoadCalendarFromDatabaseAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
 
         private void AccountArea_MouseLeftButtonUp(
