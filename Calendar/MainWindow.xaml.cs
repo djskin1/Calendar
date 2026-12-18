@@ -2428,7 +2428,7 @@ namespace CompanyCalendar
 
                 EntraGraphService entraService = new(configuration, windowHandle);
 
-                EntraUserProfile profile = await entraService.TestConnectionAsync(rememberSignIn: true);
+                EntraUserProfile profile = await entraService.TestConnectionAsync();
 
                 EntraConnectionStatusText.Text =
                     $"{LocalizationService.Get("ConnectedAs")}: " +
@@ -3747,8 +3747,8 @@ namespace CompanyCalendar
                 // Authenticate with Microsoft and retrieve
                 // the identity of the signed-in user.
 
-                EntraUserProfile profile =
-                    await entraService.TestConnectionAsync();
+                EntraUserProfile profile = await entraService.TestConnectionAsync(
+                    rememberSignIn: true);
 
                 if (!Guid.TryParse(profile.Id, out Guid objectId))
                 {
