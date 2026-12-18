@@ -519,6 +519,72 @@ namespace CompanyCalendar
             await LoadUsersAndAdministratorsAsync();
         }
 
+        private bool _ownOooSyncRunning;
+
+        private DateTime? _lastOwnOooAttemptUtc;
+
+
+        // =====================================================
+        // SYNCHRONIZE SIGNED-IN USER
+        // =====================================================
+
+        private async Task<bool> SyncSignedInUserOooAsync(
+            bool force = false,
+            bool allowInteractive = false)
+        {
+            if (!_isAuthenticated ||
+                !_currentEntraUserId.HasValue ||
+                _ownOooSyncRunning)
+            {
+                return false;
+            }
+
+            _ownOooSyncRunning = true;
+
+            try
+            {
+                using CentralCalendarDbContext database = new();
+
+                EntraConfiguration? configuration =
+                    await database.entraConfigurations
+                        .AsNoTracking()
+                        .SingleOrDefaultAsync(item => item.Id == 1);
+
+                if (configuration == null ||
+                    !configuration.IsEnabled ||
+                    !configuration.OooSyncEnabled)
+                {
+                    return false;
+                }
+
+                int interval = Math.Clamp(
+                    configuration.OooSyncIntervalMinutes,
+                    1,
+                    15);
+
+                if (!force &&
+                    _lastOwnOooAttemptUtc.HasValue &&
+                    _lastOwnOooAttemptUtc.Value
+                        .AddMinutes(interval) > DateTime.UtcNow)
+                {
+                    return false;
+                }
+
+                _lastOwnOooAttemptUtc = DateTime.UtcNow;
+
+                await OutOfOfficeSyncService.SyncCurrentUserAsync(
+                    _currentEntraUserId.Value,
+                    new WindowInteropHelper(this).Handle,
+                    allowInteractive);
+
+                return true;
+            }
+            finally
+            {
+                _ownOooSyncRunning = false;
+            }
+        }
+
         // =====================================================
         // AUTOMATIC OUT OF OFFICE SYNCHRONIZATION
         // =====================================================
@@ -534,7 +600,8 @@ namespace CompanyCalendar
 
             syncTimer.Tick += async (_, _) =>
             {
-                if (synchronizationRunning)
+                if (synchronizationRunning ||
+                    _accountActionInProgress)
                 {
                     return;
                 }
@@ -547,14 +614,29 @@ namespace CompanyCalendar
                         OutOfOfficeSyncService
                             .FindLocalCertificateThumbprint();
 
-                    if (string.IsNullOrWhiteSpace(thumbprint))
+
+                    // SERVER SYNCHRONIZATION
+
+                    if (!string.IsNullOrWhiteSpace(thumbprint))
                     {
+                        await OutOfOfficeSyncService.RunScheduledAsync(
+                            thumbprint,
+                            global::Calendar.App.WriteSyncLog);
+
                         return;
                     }
 
-                    await OutOfOfficeSyncService.RunScheduledAsync(
-                        thumbprint,
-                        global::Calendar.App.WriteSyncLog);
+
+                    // CLIENT SYNCHRONIZATION
+
+                    bool synchronized =
+                        await SyncSignedInUserOooAsync();
+
+                    if (synchronized &&
+                        CalendarPage.Visibility == Visibility.Visible)
+                    {
+                        await LoadCalendarFromDatabaseAsync();
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -2638,36 +2720,58 @@ namespace CompanyCalendar
                     await database.SaveChangesAsync();
                 }
 
-                // Show synchronization request.
-
                 await LoadOooConfigurationAsync(
                     loadSettings: false);
-
-
-                // Check for a local synchronization certificate.
 
                 string? thumbprint =
                     OutOfOfficeSyncService
                         .FindLocalCertificateThumbprint();
 
 
-                // Execute synchronization on the certificate host.
+                // SERVER
 
                 if (!string.IsNullOrWhiteSpace(thumbprint))
                 {
-                    OooStatusText.Text =
-                        $"{LocalizationService.Get("OooSyncStatus")}: " +
-                        LocalizationService.Get("OooSyncUnfinished");
-
                     await OutOfOfficeSyncService.RunScheduledAsync(
                         thumbprint,
                         global::Calendar.App.WriteSyncLog);
-
-                    await LoadOooConfigurationAsync(
-                        loadSettings: false);
-
-                    await LoadCalendarFromDatabaseAsync();
                 }
+
+
+                // CLIENT
+
+                else if (_currentEntraUserId.HasValue)
+                {
+                    bool synchronized =
+                        await SyncSignedInUserOooAsync(
+                            force: true,
+                            allowInteractive: true);
+
+                    if (synchronized)
+                    {
+                        MessageBox.Show(
+                            "Your own Out of Office has been synchronized.\n\n" +
+                            "Organization-wide synchronization is requested " +
+                            "on the central server.",
+                            LocalizationService.Get("AppName"),
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                    }
+                }
+                else
+                {
+                    MessageBox.Show(
+                        "Organization-wide synchronization requested. " +
+                        "The central synchronization server must process it.",
+                        LocalizationService.Get("AppName"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
+
+                await LoadOooConfigurationAsync(
+                    loadSettings: false);
+
+                await LoadCalendarFromDatabaseAsync();
             });
         }
 
@@ -4310,8 +4414,6 @@ namespace CompanyCalendar
                 _currentLocalAdministratorId =
                     administrator.Id;
 
-                _isAuthenticated = true;
-
                 _isLocalAdministrator = true;
 
                 _isEntraGlobalAdministrator = false;
@@ -4322,7 +4424,30 @@ namespace CompanyCalendar
                     loginWindow.AuthenticatedAdminDisplayName
                     ?? loginWindow.Username;
 
+                _isAuthenticated = true;
+
                 UpdateAdminAccess();
+
+
+                // Synchronize own Microsoft 365 Out of Office.
+
+                try
+                {
+                    await SyncSignedInUserOooAsync(
+                        force: true,
+                        allowInteractive: true);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        ex.Message,
+                        LocalizationService.Get("OooSyncFailed"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+
+
+                // Load updated calendar.
 
                 await LoadCalendarFromDatabaseAsync();
 

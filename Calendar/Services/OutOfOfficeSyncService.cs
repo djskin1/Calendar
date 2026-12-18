@@ -25,6 +25,197 @@ namespace Calendar.Services
             };
 
         // =====================================================
+        // SYNCHRONIZE SIGNED-IN MICROSOFT USER
+        // =====================================================
+
+        public static async Task SyncCurrentUserAsync(
+            int userId,
+            IntPtr parentWindowHandle,
+            bool allowInteractive = true)
+        {
+            using CentralCalendarDbContext database = new();
+
+            EntraConfiguration? configuration =
+                await database.entraConfigurations
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(item => item.Id == 1);
+
+            if (configuration == null ||
+                !configuration.IsEnabled ||
+                !configuration.OooSyncEnabled)
+            {
+                return;
+            }
+
+            User? user =
+                await database.Users
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(item =>
+                        item.Id == userId &&
+                        item.IsActive);
+
+            if (user == null ||
+                !Guid.TryParse(user.EntraObjectId, out Guid expectedId))
+            {
+                throw new UnauthorizedAccessException(
+                    "Invalid Central Calendar user.");
+            }
+
+            string accessToken =
+                await EntraAuthenticationService
+                    .GetOutOfOfficeAccessTokenAsync(
+                        parentWindowHandle,
+                        allowInteractive);
+
+            // Verify the Microsoft account.
+
+            using HttpRequestMessage profileRequest = new(
+                HttpMethod.Get,
+                "https://graph.microsoft.com/v1.0/me?$select=id");
+
+            profileRequest.Headers.Authorization =
+                new AuthenticationHeaderValue(
+                    "Bearer",
+                    accessToken);
+
+            using HttpResponseMessage profileResponse =
+                await Http.SendAsync(profileRequest);
+
+            profileResponse.EnsureSuccessStatusCode();
+
+            using JsonDocument profile =
+                JsonDocument.Parse(
+                    await profileResponse.Content.ReadAsStringAsync());
+
+            if (!Guid.TryParse(
+                    profile.RootElement.GetProperty("id").GetString(),
+                    out Guid actualId) ||
+                actualId != expectedId)
+            {
+                throw new UnauthorizedAccessException(
+                    "Microsoft account does not match Calendar user.");
+            }
+
+
+            // Read automatic replies from Microsoft 365.
+
+            using HttpRequestMessage request = new(
+                HttpMethod.Get,
+                "https://graph.microsoft.com/v1.0/me/" +
+                "mailboxSettings/automaticRepliesSetting");
+
+            request.Headers.Authorization =
+                new AuthenticationHeaderValue(
+                    "Bearer",
+                    accessToken);
+
+            using HttpResponseMessage response =
+                await Http.SendAsync(request);
+
+            response.EnsureSuccessStatusCode();
+
+            using JsonDocument document =
+                JsonDocument.Parse(
+                    await response.Content.ReadAsStringAsync());
+
+            JsonElement settings = document.RootElement;
+
+            string status =
+                settings.GetProperty("status")
+                    .GetString()?
+                    .ToLowerInvariant() ?? "";
+
+            if (status is not
+                ("disabled" or "scheduled" or "alwaysenabled"))
+            {
+                throw new InvalidOperationException(
+                    "Unknown Out of Office status.");
+            }
+
+            bool alwaysEnabled =
+                status == "alwaysenabled";
+
+            DateTime? startUtc = null;
+            DateTime? endUtc = null;
+
+            if (status == "scheduled")
+            {
+                startUtc = ReadGraphDateTime(
+                    settings.GetProperty(
+                        "scheduledStartDateTime"));
+
+                endUtc = ReadGraphDateTime(
+                    settings.GetProperty(
+                        "scheduledEndDateTime"));
+
+                if (endUtc <= startUtc)
+                {
+                    throw new InvalidOperationException(
+                        "Invalid Out of Office period.");
+                }
+            }
+
+            bool shouldDisplay =
+                alwaysEnabled ||
+                (status == "scheduled" &&
+                 endUtc.HasValue &&
+                 endUtc.Value > DateTime.UtcNow);
+
+
+            // Read the existing database snapshot.
+
+            OutOfOfficeSnapshot? snapshot =
+                await database.OutOfOfficeSnapshots
+                    .SingleOrDefaultAsync(item =>
+                        item.UserId == userId);
+
+
+            // Remove OOO when disabled or expired.
+
+            if (!shouldDisplay)
+            {
+                if (snapshot != null)
+                {
+                    database.OutOfOfficeSnapshots.Remove(snapshot);
+
+                    await database.SaveChangesAsync();
+                }
+
+                return;
+            }
+
+
+            // Create or update OOO snapshot.
+
+            if (snapshot == null)
+            {
+                snapshot = new OutOfOfficeSnapshot
+                {
+                    UserId = userId
+                };
+
+                database.OutOfOfficeSnapshots.Add(snapshot);
+            }
+
+            snapshot.IsAlwaysEnabled = alwaysEnabled;
+            snapshot.StartUtc = startUtc;
+            snapshot.EndUtc = endUtc;
+            snapshot.LastCheckedUtc = DateTime.UtcNow;
+            snapshot.Notes = null;
+
+            if (configuration.OooImportNotes &&
+                settings.TryGetProperty(
+                    "internalReplyMessage",
+                    out JsonElement message))
+            {
+                snapshot.Notes =
+                    ConvertHtmlToText(message.GetString());
+            }
+
+            await database.SaveChangesAsync();
+        }
+
+        // =====================================================
         // FIND LOCAL SYNCHRONIZATION CERTIFICATE
         // =====================================================
 

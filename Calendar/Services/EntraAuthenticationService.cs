@@ -55,7 +55,8 @@ namespace Calendar.Services
         }
 
         public static async Task<string> GetOutOfOfficeAccessTokenAsync(
-            IntPtr parentWindowHandle)
+            IntPtr parentWindowHandle,
+            bool allowInteractive = true)
         {
             return await AcquireAccessTokenAsync(
                 parentWindowHandle,
@@ -64,7 +65,8 @@ namespace Calendar.Services
             "User.Read",
             "MailboxSettings.ReadWrite"
                 },
-                useSignedInAccount: true);
+                useSignedInAccount: true,
+                allowInteractive: allowInteractive);
         }
 
 
@@ -102,7 +104,8 @@ namespace Calendar.Services
             IntPtr parentWindowHandle,
             string[] scopes,
             bool rememberSignIn = false,
-            bool useSignedInAccount = false)
+            bool useSignedInAccount = false,
+            bool allowInteractive = true)
         {
             using CentralCalendarDbContext database = new();
 
@@ -151,6 +154,7 @@ namespace Calendar.Services
                         .ExecuteAsync();
                 }
                 catch (MsalUiRequiredException ex)
+                when (allowInteractive)
                 {
                     // Only authenticate again when Microsoft requires it.
 

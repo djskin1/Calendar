@@ -81,13 +81,25 @@ namespace Calendar
 
                 if (automaticSync)
                 {
-                    result =
-                        await OutOfOfficeSyncService
-                            .RunScheduledAsync(
+                    WriteSyncLog("Automatic synchronization service started.");
+
+                    while (true)
+                    {
+                        try
+                        {
+                            await OutOfOfficeSyncService.RunScheduledAsync(
                                 thumbprint,
                                 WriteSyncLog);
-                }
+                        }
+                        catch (Exception ex)
+                        {
+                            WriteSyncLog(
+                                $"Synchronization failed: {ex.GetType().Name}");
+                        }
 
+                        await Task.Delay(TimeSpan.FromSeconds(15));
+                    }
+                }
 
                 // =============================================
                 // MANUAL SYNCHRONIZATION
