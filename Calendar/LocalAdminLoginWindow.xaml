@@ -264,7 +264,8 @@
                                      VerticalContentAlignment="Center"
                                      Visibility="Collapsed"
                                      TextChanged="VisiblePasswordTextBox_TextChanged"
-                                     KeyDown="VisiblePasswordTextBox_KeyDown"/>
+                                     KeyDown="VisiblePasswordTextBox_KeyDown"
+                                     Foreground="{DynamicResource PrimaryTextBrush}"/>
 
                             <TextBlock x:Name="PasswordPlaceholderText"
                                        Text="{DynamicResource PassPlace}"
@@ -285,7 +286,8 @@
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
                                     Style="{StaticResource SmallButtonStyle}"
-                                    Click="ShowPasswordButton_Click"/>
+                                    Click="ShowPasswordButton_Click"
+                                    Foreground="{DynamicResource PrimaryTextBrush}"/>
 
                         </Border>
                     </Grid>

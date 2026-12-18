@@ -1497,7 +1497,7 @@
                                             <TextBlock Text="{Binding Title}"
                                                FontSize="16"
                                                FontWeight="SemiBold"
-                                               Foreground="#111827"/>
+                                               Foreground="{DynamicResource PrimaryTextBrush}"/>
 
                                             <TextBlock Text="{Binding Type}"
                                                FontSize="11"
@@ -1587,7 +1587,8 @@
                                        TextWrapping="NoWrap"/>
                             <TextBlock Text="{DynamicResource Language}"
                                        FontWeight="SemiBold"
-                                       Margin="0,0,0,6"/>
+                                       Margin="0,0,0,6"
+                                       Foreground="{DynamicResource PrimaryTextBrush}"/>
                             <ComboBox x:Name="LanguageComboBox"
                                       Height="40"
                                       DisplayMemberPath="DisplayName"
@@ -3565,7 +3566,8 @@
                                        Margin="0,0,0,20"/>
                             <CheckBox x:Name="EntraEnabledCheckBox"
                                       Content="{DynamicResource EnableEntraId}"
-                                      Margin="0,0,0,20"/>
+                                      Margin="0,0,0,20"
+                                      Foreground="{DynamicResource PrimaryTextBrush}"/>
                             <TextBlock Text="{DynamicResource TenantId}"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource PrimaryTextBrush}"/>
