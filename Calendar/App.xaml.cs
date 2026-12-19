@@ -11,6 +11,32 @@ namespace Calendar
         {
             base.OnStartup(e);
 
+            // SERVER INSTALLATION MODE
+
+            if (e.Args.Length == 2 &&
+                e.Args[0].Equals(
+                    "--install-ooo-server",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+                try
+                {
+                    OooServerTask.Install(e.Args[1]);
+
+                    Shutdown(0);
+                }
+                catch (Exception ex)
+                {
+                    WriteSyncLog(
+                        $"Server installation failed: {ex.Message}");
+
+                    Shutdown(1);
+                }
+
+                return;
+            }
+
             bool automaticSync = e.Args.Contains(
                 "--sync-ooo-auto",
                 StringComparer.OrdinalIgnoreCase);

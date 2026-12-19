@@ -831,7 +831,9 @@ namespace CompanyCalendar
             };
 
             // LoadCalendar();
+#if DEBUG
             StartOooSynchronizationTimer();
+#endif
 
             StartOooStatusRefreshTimer();
             StartCentralCalendarRefreshTimer();
@@ -2772,11 +2774,6 @@ namespace CompanyCalendar
 
                 await database.SaveChangesAsync();
 
-                if (configuration.OooSyncEnabled)
-                {
-                    OooServerTask.EnsureStarted();
-                }
-
                 await LoadOooConfigurationAsync();
             });
         }
@@ -2786,82 +2783,34 @@ namespace CompanyCalendar
         // =====================================================
 
         private async void SyncOooNowButton_Click(
-            object sender,
-            RoutedEventArgs e)
+    object sender,
+    RoutedEventArgs e)
         {
             await RunOooAdminActionAsync(async () =>
             {
-                using (CentralCalendarDbContext database = new())
+                using CentralCalendarDbContext database = new();
+
+                EntraConfiguration? configuration =
+                    await database.entraConfigurations
+                        .SingleOrDefaultAsync(item => item.Id == 1);
+
+                if (configuration == null ||
+                    !configuration.IsEnabled ||
+                    !configuration.OooSyncEnabled)
                 {
-                    EntraConfiguration? configuration =
-                        await database.entraConfigurations
-                            .SingleOrDefaultAsync(item => item.Id == 1);
-
-                    if (configuration == null ||
-                        !configuration.IsEnabled ||
-                        !configuration.OooSyncEnabled)
-                    {
-                        throw new InvalidOperationException(
-                            LocalizationService.Get("OooSyncOff"));
-                    }
-
-                    configuration.OooSyncRequestedUtc =
-                        DateTime.UtcNow;
-
-                    await database.SaveChangesAsync();
+                    throw new InvalidOperationException(
+                        LocalizationService.Get("OooSyncOff"));
                 }
+
+                // Send synchronization request to central server.
+
+                configuration.OooSyncRequestedUtc =
+                    DateTime.UtcNow;
+
+                await database.SaveChangesAsync();
 
                 await LoadOooConfigurationAsync(
                     loadSettings: false);
-
-                string? thumbprint =
-                    OutOfOfficeSyncService
-                        .FindServerAuthentication();
-
-                // SERVER
-
-                if (!string.IsNullOrWhiteSpace(thumbprint))
-                {
-                    await OutOfOfficeSyncService.RunScheduledAsync(
-                        thumbprint,
-                        global::Calendar.App.WriteSyncLog);
-                }
-
-
-                // CLIENT
-
-                else if (_currentEntraUserId.HasValue)
-                {
-                    bool synchronized =
-                        await SyncSignedInUserOooAsync(
-                            force: true,
-                            allowInteractive: true);
-
-                    if (synchronized)
-                    {
-                        MessageBox.Show(
-                            "Your own Out of Office has been synchronized.\n\n" +
-                            "Organization-wide synchronization is requested " +
-                            "on the central server.",
-                            LocalizationService.Get("AppName"),
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Information);
-                    }
-                }
-                else
-                {
-                    MessageBox.Show(
-                        "Organization-wide synchronization requested. " +
-                        "The central synchronization server must process it.",
-                        LocalizationService.Get("AppName"),
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information);
-                }
-
-                await LoadOooConfigurationAsync(
-                    loadSettings: false);
-
-                await LoadCalendarFromDatabaseAsync();
             });
         }
 

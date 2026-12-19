@@ -483,12 +483,24 @@ namespace Calendar.Services
                         AzureCloudInstance.AzurePublic,
                         tenantId.ToString());
 
+            bool machineCertificate =
+                thumbprint.StartsWith(
+                    "machine:",
+                     StringComparison.OrdinalIgnoreCase);
+
+            string certificateThumbprint =
+                machineCertificate
+                    ? thumbprint.Substring("machine:".Length)
+                    : thumbprint;
+
             using X509Store? store =
                 useSecret
                     ? null
                     : new X509Store(
                         StoreName.My,
-                        StoreLocation.CurrentUser);
+                        machineCertificate
+                            ? StoreLocation.LocalMachine
+                            : StoreLocation.CurrentUser);
 
             store?.Open(OpenFlags.ReadOnly);
 
@@ -498,7 +510,7 @@ namespace Calendar.Services
                     : store.Certificates
                         .Find(
                             X509FindType.FindByThumbprint,
-                            thumbprint.Replace(" ", ""),
+                            certificateThumbprint.Replace(" ", ""),
                             validOnly: false)
                         .OfType<X509Certificate2>()
                         .FirstOrDefault(item =>

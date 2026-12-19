@@ -1,6 +1,7 @@
+using System;
 using System.IO;
 using System.Security.Principal;
-using System.Globalization;
+using System.Security.Cryptography.X509Certificates;
 
 namespace Calendar.Services
 {
@@ -9,24 +10,48 @@ namespace Calendar.Services
 		private const string TaskName =
 			"Central Calendar OOO Sync";
 
-		public static void EnsureStarted()
+		public static void Install(string thumbprint)
 		{
-			string? thumbprint =
-				OutOfOfficeSyncService
-					.FindLocalCertificateThumbprint();
-
-			// Clients never register a synchronization task.
-
 			if (string.IsNullOrWhiteSpace(thumbprint))
 			{
-				return;
+				throw new InvalidOperationException(
+					"Server certificate is missing.");
 			}
 
-#if DEBUG
-            // Visual Studio uses the existing in-app timer.
-            // Do not lock the Debug executable.
-            return;
-#else
+			thumbprint = thumbprint.Replace(" ", "");
+
+			// Validate the existing server certificate.
+
+			using X509Store store = new(
+				StoreName.My,
+				StoreLocation.LocalMachine);
+
+			store.Open(OpenFlags.ReadOnly);
+
+			var certificates = store.Certificates.Find(
+				X509FindType.FindByThumbprint,
+				thumbprint,
+				false);
+
+			bool certificateAvailable = false;
+
+			foreach (X509Certificate2 certificate in certificates)
+			{
+				if (certificate.HasPrivateKey &&
+					certificate.NotBefore <= DateTime.Now &&
+					certificate.NotAfter > DateTime.Now)
+				{
+					certificateAvailable = true;
+					break;
+				}
+			}
+
+			if (!certificateAvailable)
+			{
+				throw new InvalidOperationException(
+					"The server authentication certificate " +
+					"is not available.");
+			}
 
 			string executable = Path.Combine(
 				AppContext.BaseDirectory,
@@ -39,10 +64,14 @@ namespace Calendar.Services
 					executable);
 			}
 
-			using WindowsIdentity identity =
-				WindowsIdentity.GetCurrent();
+			// Windows service account.
+			// No interactive login or password required.
 
-			string account = identity.Name;
+			string account = new SecurityIdentifier(
+				WellKnownSidType.LocalServiceSid,
+				null)
+				.Translate(typeof(NTAccount))
+				.Value;
 
 			Type schedulerType =
 				Type.GetTypeFromProgID("Schedule.Service")
@@ -61,11 +90,13 @@ namespace Calendar.Services
 				scheduler.NewTask(0);
 
 			definition.RegistrationInfo.Description =
-				"Central Calendar automatic Out of Office synchronization";
+				"Central Calendar automatic Microsoft 365 synchronization";
 
 			definition.Principal.UserId = account;
 
-			definition.Principal.LogonType = 3;
+			// TASK_LOGON_SERVICE_ACCOUNT
+
+			definition.Principal.LogonType = 5;
 
 			definition.Principal.RunLevel = 0;
 
@@ -76,43 +107,36 @@ namespace Calendar.Services
 
 			definition.Settings.StartWhenAvailable = true;
 
+			definition.Settings.AllowDemandStart = true;
+
 			definition.Settings.Hidden = true;
 
 			definition.Settings.MultipleInstances = 2;
 
 			definition.Settings.ExecutionTimeLimit = "PT0S";
 
-			definition.Settings.DisallowStartIfOnBatteries = false;
+			definition.Settings.RestartInterval = "PT1M";
 
-			definition.Settings.StopIfGoingOnBatteries = false;
+			definition.Settings.RestartCount = 3;
 
+			definition.Settings.DisallowStartIfOnBatteries =
+				false;
 
-			// START AT WINDOWS LOGON
-
-			dynamic logonTrigger =
-				definition.Triggers.Create(9);
-
-			logonTrigger.UserId = account;
-
-			logonTrigger.Enabled = true;
+			definition.Settings.StopIfGoingOnBatteries =
+				false;
 
 
-			// RESTART AUTOMATICALLY IF REQUIRED
+			// START AT WINDOWS BOOT
 
-			dynamic timeTrigger =
-				definition.Triggers.Create(1);
+			dynamic bootTrigger =
+				definition.Triggers.Create(8);
 
-			timeTrigger.StartBoundary =
-				DateTime.Now.AddMinutes(1).ToString(
-					"yyyy-MM-ddTHH:mm:ss",
-					CultureInfo.InvariantCulture);
+			bootTrigger.Enabled = true;
 
-			timeTrigger.Repetition.Interval = "PT1M";
-
-			timeTrigger.Enabled = true;
+			bootTrigger.Delay = "PT30S";
 
 
-			// START THE EXISTING CALENDAR EXECUTABLE
+			// START BACKGROUND SYNCHRONIZATION
 
 			dynamic action =
 				definition.Actions.Create(0);
@@ -120,7 +144,7 @@ namespace Calendar.Services
 			action.Path = executable;
 
 			action.Arguments =
-				$"--sync-ooo-auto {thumbprint}";
+				$"--sync-ooo-auto machine:{thumbprint}";
 
 			action.WorkingDirectory =
 				AppContext.BaseDirectory;
@@ -135,12 +159,10 @@ namespace Calendar.Services
 					6,
 					account,
 					null,
-					3,
+					5,
 					null);
 
 			task.Run(null);
-
-#endif
 		}
 	}
 }
