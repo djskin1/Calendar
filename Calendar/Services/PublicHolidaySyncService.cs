@@ -153,14 +153,9 @@ namespace Calendar.Services
 
             List<HolidayApiItem> holidays =
                 apiItems
-                    .Where(item =>
-                        item.NationalHoliday &&
-                        item.HolidayTypes.Any(type =>
-                            type.Equals(
-                                "Public",
-                                StringComparison.OrdinalIgnoreCase)))
-                    .ToList();
-
+                .Where(item =>
+                    item.NationalHoliday)
+                .ToList();
 
             using CentralCalendarDbContext database = new();
 
@@ -187,10 +182,7 @@ namespace Calendar.Services
             {
                 database.PublicHolidays.RemoveRange(
                     oldApiItems);
-
-                await database.SaveChangesAsync();
             }
-
 
             DateTime syncTime =
                 DateTime.UtcNow;
@@ -209,7 +201,10 @@ namespace Calendar.Services
                             holiday.NationalHoliday,
 
                         IsOfficialPublicHoliday =
-                            true,
+                            holiday.HolidayTypes.Any(type =>
+                                type.Equals(
+                                "Public",
+                            StringComparison.OrdinalIgnoreCase)),
 
                         Source = "Api",
                         IsActive = true,
@@ -276,9 +271,7 @@ namespace Calendar.Services
 
         public static async Task EnsureCurrentYearSyncedAsync()
         {
-            int year =
-                DateTime.Today.Year;
-
+            int currentYear = DateTime.Today.Year;
 
             using CentralCalendarDbContext database = new();
 
@@ -288,18 +281,35 @@ namespace Calendar.Services
                     .Where(country => country.IsSelected)
                     .ToListAsync();
 
-
             foreach (PublicHolidayCountry country in countries)
             {
-                if (country.LastSyncedYear == year)
+                for (int year = currentYear;
+                     year <= currentYear + 1;
+                     year++)
                 {
-                    continue;
+                    DateTime yearStart = new(year, 1, 1);
+                    DateTime yearEnd = yearStart.AddYears(1);
+
+                    bool alreadySynced =
+                        await database.PublicHolidays
+                            .AsNoTracking()
+                            .AnyAsync(holiday =>
+                                holiday.CountryCode ==
+                                    country.CountryCode &&
+                                holiday.Source == "Api" &&
+                                holiday.IsActive &&
+                                holiday.Date >= yearStart &&
+                                holiday.Date < yearEnd);
+
+                    if (alreadySynced)
+                    {
+                        continue;
+                    }
+
+                    await SyncCountryAsync(
+                        country.CountryCode,
+                        year);
                 }
-
-
-                await SyncCountryAsync(
-                    country.CountryCode,
-                    year);
             }
         }
     }

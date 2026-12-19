@@ -2156,18 +2156,21 @@ namespace CompanyCalendar
                     blockingCountry.CountryCode;
             }
 
-            int year =
-                DateTime.Today.Year;
+            int currentYear = DateTime.Today.Year;
+
+            DateTime startDate = new(currentYear, 1, 1);
+            DateTime endDate = startDate.AddYears(2);
 
             PublicHolidaysDataGrid.ItemsSource =
                 await database.PublicHolidays
-                .AsNoTracking()
-                .Where(holiday =>
-                    holiday.Date.Year == year)
-                .OrderBy(holiday => holiday.Date)
-                .ThenBy(holiday => holiday.CountryCode)
-                .ThenBy(holiday => holiday.Name)
-                .ToListAsync();
+                    .AsNoTracking()
+                    .Where(holiday =>
+                        holiday.Date >= startDate &&
+                        holiday.Date < endDate)
+                    .OrderBy(holiday => holiday.Date)
+                    .ThenBy(holiday => holiday.CountryCode)
+                    .ThenBy(holiday => holiday.Name)
+                    .ToListAsync();
         }
 
         private void AdminPublicHolidaysBackButton_Click(
@@ -2301,10 +2304,17 @@ namespace CompanyCalendar
                     true);
 
 
-                int count =
-                    await PublicHolidaySyncService
-                        .SyncSelectedCountriesAsync(
-                            DateTime.Today.Year);
+                int currentYear = DateTime.Today.Year;
+
+                int count = 0;
+
+                for (int year = currentYear;
+                     year <= currentYear + 1;
+                     year++)
+                {
+                    count += await PublicHolidaySyncService
+                        .SyncSelectedCountriesAsync(year);
+                }
 
 
                 await LoadPublicHolidayAdminPageAsync();
