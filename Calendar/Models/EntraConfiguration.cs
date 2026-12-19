@@ -10,6 +10,15 @@ namespace Calendar.Models
 
         public bool IsEnabled { get; set; }
 
+        // Single Sign-On configuration
+
+        public bool SsoEnabled { get; set; }
+        public bool SsoDomainJoinedEnabled { get; set; }
+        public bool SsoEntraJoinedEnabled { get; set; }
+        public bool SsoHybridJoinedEnabled { get; set; }
+
+        //azure connection
+
         public string TenantId { get; set; } = "";
         public string ClientId { get; set; } = "";
 

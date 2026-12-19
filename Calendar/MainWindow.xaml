@@ -3634,6 +3634,67 @@
                                       Content="{DynamicResource EnableEntraId}"
                                       Margin="0,0,0,20"
                                       Foreground="{DynamicResource PrimaryTextBrush}"/>
+							<!-- Single Sign-On configuration -->
+
+							<Border BorderBrush="{DynamicResource BorderBrush}"
+									BorderThickness="1"
+									CornerRadius="8"
+									Padding="15"
+									Margin="0,0,0,20">
+
+								<StackPanel>
+
+									<TextBlock Text="Single Sign-On (SSO)"
+											   FontSize="18"
+											   FontWeight="SemiBold"
+											   Foreground="{DynamicResource PrimaryTextBrush}"
+											   Margin="0,0,0,15"/>
+
+									<CheckBox x:Name="SsoEnabledCheckBox"
+											  Content="Single Sign-On (SSO)"
+											  Foreground="{DynamicResource PrimaryTextBrush}"
+											  Margin="0,0,0,15"/>
+
+									<StackPanel Margin="20,0,0,10"
+												IsEnabled="{Binding IsChecked,
+                        ElementName=SsoEnabledCheckBox}">
+
+										<CheckBox
+											x:Name="SsoDomainJoinedCheckBox"
+											Content="Active Directory Domain Joined"
+											Foreground="{DynamicResource PrimaryTextBrush}"
+											Margin="0,0,0,10"/>
+
+										<CheckBox
+											x:Name="SsoEntraJoinedCheckBox"
+											Content="Microsoft Entra ID Joined"
+											Foreground="{DynamicResource PrimaryTextBrush}"
+											Margin="0,0,0,10"/>
+
+										<CheckBox
+											x:Name="SsoHybridJoinedCheckBox"
+											Content="Microsoft Entra Hybrid Joined"
+											Foreground="{DynamicResource PrimaryTextBrush}"
+											Margin="0,0,0,10"/>
+
+									</StackPanel>
+
+									<Separator Margin="0,5,0,15"/>
+
+									<TextBlock
+										Text="Windows / SSO"
+										FontWeight="SemiBold"
+										Foreground="{DynamicResource PrimaryTextBrush}"
+										Margin="0,0,0,10"/>
+
+									<TextBlock
+										x:Name="SsoDeviceStatusText"
+										TextWrapping="Wrap"
+										Foreground="{DynamicResource SecondaryTextBrush}"/>
+
+								</StackPanel>
+
+							</Border>
                             <TextBlock Text="{DynamicResource TenantId}"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource PrimaryTextBrush}"/>

@@ -65,6 +65,28 @@ namespace Calendar.Services
                 accessToken);
         }
 
+        public async Task<EntraUserProfile?>
+            TryWindowsSsoAsync()
+        {
+            string? accessToken =
+                await EntraAuthenticationService
+                    .TryGetWindowsSsoAccessTokenAsync(
+                        _parentWindowHandle);
+
+            if (string.IsNullOrWhiteSpace(accessToken))
+            {
+                return null;
+            }
+
+            const string url =
+                "https://graph.microsoft.com/v1.0/me" +
+                "?$select=id,displayName,userPrincipalName";
+
+            return await GetAsync<EntraUserProfile>(
+                url,
+                accessToken);
+        }
+
         // =====================================================
         // USER SYNCHRONIZATION
         // =====================================================

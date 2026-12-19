@@ -46,6 +46,7 @@ namespace CompanyCalendar
         private string? _selectedBackupFile;
         private DateTime _startDate;
         private bool _updatingDatePicker;
+        private bool _automaticSsoAttempted;
 
         private const int DaysVisible = 17;
         private const int CalendarDaysToShow = 14;
@@ -2615,11 +2616,23 @@ namespace CompanyCalendar
                 EntraTenantIdTextBox.Text = "";
                 EntraClientIdTextBox.Text = "";
                 EntraLastGroupSyncText.Text = "";
+                SsoEnabledCheckBox.IsChecked = false;
+                SsoDomainJoinedCheckBox.IsChecked = false;
+                SsoEntraJoinedCheckBox.IsChecked = false;
+                SsoHybridJoinedCheckBox.IsChecked = false;
+
+                await LoadSsoDeviceInformationAsync();
 
                 return;
             }
 
             EntraEnabledCheckBox.IsChecked = configuration.IsEnabled;
+            SsoEnabledCheckBox.IsChecked = configuration.SsoEnabled;
+            SsoDomainJoinedCheckBox.IsChecked = configuration.SsoDomainJoinedEnabled;
+            SsoEntraJoinedCheckBox.IsChecked = configuration.SsoEntraJoinedEnabled;
+            SsoHybridJoinedCheckBox.IsChecked = configuration.SsoHybridJoinedEnabled;
+
+            await LoadSsoDeviceInformationAsync();
             EntraTenantIdTextBox.Text = configuration.TenantId;
             EntraClientIdTextBox.Text = configuration.ClientId;
             EntraLastGroupSyncText.Text =
@@ -2631,6 +2644,22 @@ namespace CompanyCalendar
                         .ToString("g", CultureInfo.CurrentCulture)
 
                       : LocalizationService.Get("NeverSynchronized");
+        }
+
+        private async Task LoadSsoDeviceInformationAsync()
+        {
+            WindowsJoinInformation information =
+                await WindowsJoinService
+                    .GetJoinInformationAsync();
+
+            SsoDeviceStatusText.Text =
+                $"Join type: {information.JoinType}\n" +
+                $"Domain Joined: {information.DomainJoined}\n" +
+                $"Entra Joined: {information.EntraJoined}\n" +
+                $"Azure AD PRT: {information.AzureAdPrt}\n" +
+                $"Domain: {information.DomainName}\n" +
+                $"Tenant: {information.TenantName}\n" +
+                $"Tenant ID: {information.TenantId}";
         }
 
         // =====================================================
@@ -2879,6 +2908,11 @@ namespace CompanyCalendar
 
         private async void SaveEntraConfigurationButton_Click(object sender, RoutedEventArgs e)
         {
+            if (!HasAdminAccess)
+            {
+                return;
+            }
+
             string tenantId = EntraTenantIdTextBox.Text.Trim();
             string clientId = EntraClientIdTextBox.Text.Trim();
 
@@ -2917,6 +2951,15 @@ namespace CompanyCalendar
             }
 
             configuration.IsEnabled = EntraEnabledCheckBox.IsChecked == true;
+            configuration.SsoEnabled =
+                configuration.IsEnabled &&
+                SsoEnabledCheckBox.IsChecked == true;
+            configuration.SsoDomainJoinedEnabled =
+                SsoDomainJoinedCheckBox.IsChecked == true;
+            configuration.SsoEntraJoinedEnabled =
+                SsoEntraJoinedCheckBox.IsChecked == true;
+            configuration.SsoHybridJoinedEnabled =
+                SsoHybridJoinedCheckBox.IsChecked == true;
             configuration.TenantId = tenantId;
             configuration.ClientId = clientId;
             configuration.ModifiedAt = DateTime.UtcNow;
@@ -4243,7 +4286,7 @@ namespace CompanyCalendar
         // MICROSOFT SIGN-IN
         // =====================================================
 
-        private async Task SignInWithMicrosoftAsync()
+        private async Task SignInWithMicrosoftAsync(bool automaticSso = false)
         {
             if (_isAuthenticated || _accountActionInProgress)
             {
@@ -4280,8 +4323,24 @@ namespace CompanyCalendar
                 // Authenticate with Microsoft and retrieve
                 // the identity of the signed-in user.
 
-                EntraUserProfile profile = await entraService.TestConnectionAsync(
-                    rememberSignIn: true);
+                EntraUserProfile? profile;
+
+                if (automaticSso)
+                {
+                    profile =
+                        await entraService.TryWindowsSsoAsync();
+
+                    if (profile == null)
+                    {
+                        return;
+                    }
+                }
+                else
+                {
+                    profile =
+                        await entraService.TestConnectionAsync(
+                            rememberSignIn: true);
+                }
 
                 if (!Guid.TryParse(profile.Id, out Guid objectId))
                 {
@@ -4378,11 +4437,19 @@ namespace CompanyCalendar
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    ex.Message,
-                    LocalizationService.Get("AppName"),
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
+                if (automaticSso)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        $"Automatic SSO failed: {ex.Message}");
+                }
+                else
+                {
+                    MessageBox.Show(
+                        ex.Message,
+                        LocalizationService.Get("AppName"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                }
             }
             finally
             {
@@ -4928,18 +4995,29 @@ namespace CompanyCalendar
             try
             {
 #if DEBUG
-                await DevelopmentAdminSeeder.EnsureTestAdminAsync();
+                await DevelopmentAdminSeeder
+                    .EnsureTestAdminAsync();
 #endif
+
                 await LoadCalendarFromDatabaseAsync();
+
+                if (!_automaticSsoAttempted)
+                {
+                    _automaticSsoAttempted = true;
+
+                    await SignInWithMicrosoftAsync(
+                        automaticSso: true);
+                }
+
                 await CheckClientVersionOnStartupAsync();
             }
             catch (Exception ex)
             {
                 MessageBox.Show(
                     ex.Message,
-                LocalizationService.Get("AppName"),
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                    LocalizationService.Get("AppName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
             }
         }
 

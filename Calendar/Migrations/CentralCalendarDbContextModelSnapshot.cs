@@ -449,6 +449,18 @@ namespace Calendar.Migrations
                     b.Property<DateTime?>("OooSyncRequestedUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("SsoDomainJoinedEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("SsoEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("SsoEntraJoinedEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("SsoHybridJoinedEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -467,6 +479,10 @@ namespace Calendar.Migrations
                             OooImportNotes = false,
                             OooSyncEnabled = false,
                             OooSyncIntervalMinutes = 5,
+                            SsoDomainJoinedEnabled = false,
+                            SsoEnabled = false,
+                            SsoEntraJoinedEnabled = false,
+                            SsoHybridJoinedEnabled = false,
                             TenantId = ""
                         });
                 });

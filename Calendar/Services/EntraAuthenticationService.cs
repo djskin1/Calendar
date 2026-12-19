@@ -54,6 +54,112 @@ namespace Calendar.Services
                 rememberSignIn: rememberSignIn);
         }
 
+        public static async Task<string?>
+    TryGetWindowsSsoAccessTokenAsync(
+        IntPtr parentWindowHandle)
+        {
+            using CentralCalendarDbContext database = new();
+
+            var configuration =
+                await database.entraConfigurations
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(item => item.Id == 1);
+
+            if (configuration == null ||
+                !configuration.IsEnabled ||
+                !configuration.SsoEnabled)
+            {
+                return null;
+            }
+
+            if (!Guid.TryParse(
+                    configuration.ClientId,
+                    out Guid clientId) ||
+                !Guid.TryParse(
+                    configuration.TenantId,
+                    out Guid tenantId))
+            {
+                return null;
+            }
+
+            WindowsJoinInformation joinInformation =
+                await WindowsJoinService
+                    .GetJoinInformationAsync();
+
+            bool ssoAllowed =
+                joinInformation.JoinType switch
+                {
+                    WindowsJoinType.DomainJoined =>
+                        configuration.SsoDomainJoinedEnabled,
+
+                    WindowsJoinType.EntraJoined =>
+                        configuration.SsoEntraJoinedEnabled,
+
+                    WindowsJoinType.HybridJoined =>
+                        configuration.SsoHybridJoinedEnabled,
+
+                    _ => false
+                };
+
+            if (!ssoAllowed)
+            {
+                return null;
+            }
+
+            // Validate the device tenant for Entra joined devices.
+
+            if (joinInformation.EntraJoined)
+            {
+                if (!Guid.TryParse(
+                        joinInformation.TenantId,
+                        out Guid deviceTenantId) ||
+                    deviceTenantId != tenantId)
+                {
+                    return null;
+                }
+            }
+
+            _parentWindowHandle = parentWindowHandle;
+
+            EnsureApplication(
+                clientId.ToString(),
+                tenantId.ToString());
+
+            IPublicClientApplication application =
+                _application!;
+
+            try
+            {
+                AuthenticationResult result =
+                    await application
+                        .AcquireTokenSilent(
+                            SignInScopes,
+                            PublicClientApplication
+                                .OperatingSystemAccount)
+                        .ExecuteAsync();
+
+                if (!Guid.TryParse(
+                        result.TenantId,
+                        out Guid authenticatedTenantId) ||
+                    authenticatedTenantId != tenantId ||
+                    result.Account == null)
+                {
+                    return null;
+                }
+
+                _signedInAccount = result.Account;
+
+                return result.AccessToken;
+            }
+            catch (MsalException ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"Windows SSO: {ex.ErrorCode}");
+
+                return null;
+            }
+        }
+
         public static async Task<string> GetOutOfOfficeAccessTokenAsync(
             IntPtr parentWindowHandle,
             bool allowInteractive = true)
